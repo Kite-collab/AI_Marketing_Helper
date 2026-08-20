@@ -2,6 +2,7 @@
 
 An AI-powered marketing intelligence and decision-support system designed to help small and medium-sized businesses (SMEs) understand their market, competitors, customers, and marketing opportunities using publicly available information.
 
+
 ## 1. Project Overview
 
 Small businesses often lack dedicated marketing teams and market-research resources. Important information about competitors, customers, products, reviews, pricing, positioning, and marketing practices is scattered across different online platforms.
