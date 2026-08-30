@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SourceClassificationResult",
+  "description": "Schema for the standardized output produced by the source classifier for each discovered URL.",
+  "type": "object",
+
+  "required": [
+    "url",
+    "source_type",
+    "confidence"
+  ],
+
+  "properties": {
+
+    "url": {
+      "type": "string",
+      "description": "Original URL returned by SearXNG."
+    },
+
+    "normalized_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Normalized version of the URL used for comparison and deduplication."
+    },
+
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "official_website",
+        "product_page",
+        "marketplace",
+        "community_discussion",
+        "review_platform",
+        "business_directory",
+        "blog_article",
+        "news_article",
+        "research_or_educational",
+        "other"
+      ],
+      "description": "The source category assigned by the classifier."
+    },
+
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Classifier confidence in the selected source type, represented from 0 to 1."
+    },
+
+    "signals_matched": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Classification signals that contributed to the selected source type."
+    },
+
+    "all_candidates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "Candidate source types and their classification scores. Useful for debugging and borderline classifications."
+    },
+
+    "platform_subtype": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "reddit",
+        "quora",
+        "facebook_public",
+        "twitter_x",
+        "forum_generic",
+        "other_community",
+        null
+      ],
+      "description": "Platform subtype populated only when source_type is community_discussion."
+    }
+
+  },
+
+  "additionalProperties": false
+}

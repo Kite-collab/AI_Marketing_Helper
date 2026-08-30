@@ -1,0 +1,436 @@
+{
+  "_note": "Source-type registry used by the classifier, selector, and prompt router. It defines how a source type is recognized, its default quality and priority, whether page fetching is required, and which extraction prompt should be used. These rules are not an exhaustive list of websites. Unknown sources should fall back to generic classification using contextual signals.",
+
+  "official_website": {
+    "description": "The business or competitor's own primary website, including homepage, about, pricing, product, service, FAQ, menu, and similar pages.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        "matches a known competitor domain from business_context.competitors",
+        "matches the business's own official domain when available"
+      ],
+
+      "url_path_hints": [
+        "/",
+        "/about",
+        "/pricing",
+        "/products",
+        "/services",
+        "/menu",
+        "/faq",
+        "/contact"
+      ],
+
+      "content_hints": [
+        "official business description",
+        "brand name and business information",
+        "company-owned product or service information"
+      ],
+
+      "negative_signals": [
+        "contains '/blog/' with primarily editorial content",
+        "hosted on a known marketplace domain",
+        "clearly identified as a third-party review or directory page"
+      ]
+    },
+
+    "default_quality_tier": "high",
+    "priority": "high",
+    "prompt_id": "official_website_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "factual competitor information is required",
+        "official pricing is required",
+        "official products/services are required",
+        "brand positioning is being analyzed"
+      ]
+    }
+  },
+
+
+  "product_page": {
+    "description": "A specific product or service detail page, preferably on the business or competitor's own domain.",
+
+    "classification_signals": {
+      "url_path_hints": [
+        "/product/",
+        "/products/",
+        "/item/",
+        "/menu/",
+        "/service/",
+        "/services/"
+      ],
+
+      "content_hints": [
+        "price or currency pattern",
+        "product/service name",
+        "product description",
+        "features or specifications",
+        "Add to cart",
+        "Buy now",
+        "Order now",
+        "Book now"
+      ]
+    },
+
+    "default_quality_tier": "high",
+    "priority": "high",
+    "prompt_id": "official_website_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "specific product/service information is required",
+        "pricing comparison is required",
+        "feature comparison is required"
+      ]
+    }
+  },
+
+
+  "marketplace": {
+    "description": "A third-party marketplace, commerce platform, or product/food aggregator containing public listings.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        "matches domain_lists.json:marketplaces",
+        "matches domain_lists.json:food_and_local_commerce"
+      ],
+
+      "url_path_hints": [
+        "/product/",
+        "/products/",
+        "/item/",
+        "/dp/",
+        "/listing/",
+        "/restaurant/"
+      ],
+
+      "content_hints": [
+        "price",
+        "discount",
+        "rating out of 5",
+        "review count",
+        "Add to cart",
+        "Buy now",
+        "Delivery time",
+        "seller information"
+      ]
+    },
+
+    "default_quality_tier": "medium",
+    "priority": "medium",
+    "prompt_id": "marketplace_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "market pricing is required",
+        "product comparison is required",
+        "ratings or review counts are relevant",
+        "marketplace positioning is relevant"
+      ]
+    }
+  },
+
+
+  "review_platform": {
+    "description": "A dedicated public review platform or review-focused page containing customer ratings and feedback.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        "matches domain_lists.json:review_platforms"
+      ],
+
+      "content_hints": [
+        "star rating",
+        "rating out of 5",
+        "review count",
+        "customer review",
+        "verified purchase",
+        "review summary"
+      ]
+    },
+
+    "default_quality_tier": "medium",
+    "priority": "high",
+    "prompt_id": "review_platform_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "customer satisfaction is being analyzed",
+        "recurring complaints are required",
+        "positive or negative customer themes are required",
+        "review-based competitor comparison is required"
+      ]
+    }
+  },
+
+
+  "business_directory": {
+    "description": "A business discovery or local business directory containing publicly listed business information.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        "matches domain_lists.json:directories"
+      ],
+
+      "content_hints": [
+        "business address",
+        "business category",
+        "contact information",
+        "opening hours",
+        "business description",
+        "location",
+        "services listed"
+      ]
+    },
+
+    "default_quality_tier": "medium",
+    "priority": "low",
+    "prompt_id": "business_directory_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "local competitor discovery is required",
+        "business location is relevant",
+        "business category information is required"
+      ]
+    }
+  },
+
+
+  "community_discussion": {
+    "description": "A public forum, Q&A platform, or discussion thread where people discuss businesses, products, services, experiences, problems, or recommendations in their own words. Reddit is treated as a platform subtype within this source type.",
+
+    "classification_signals": {
+      "known_platform_domains": [
+        "matches domain_lists.json:community_platforms.reddit",
+        "matches domain_lists.json:community_platforms.quora",
+        "matches domain_lists.json:community_platforms.facebook_public",
+        "matches domain_lists.json:community_platforms.twitter_x"
+      ],
+
+      "url_path_hints": [
+        "/r/",
+        "/comments/",
+        "/forum/",
+        "/forums/",
+        "/community/",
+        "/discussion/",
+        "/discussions/",
+        "/thread/",
+        "/threads/",
+        "/topic/",
+        "/topics/",
+        "/t/",
+        "/viewtopic",
+        "/showthread",
+        "/questions/"
+      ],
+
+      "content_hints": [
+        "Reply",
+        "Replies",
+        "Quote",
+        "Last post by",
+        "Joined",
+        "Posts",
+        "Member since",
+        "upvote/downvote patterns",
+        "question followed by multiple answers",
+        "discussion thread structure"
+      ],
+
+      "meta_generator_hints": [
+        "Discourse",
+        "phpBB",
+        "vBulletin",
+        "XenForo",
+        "Vanilla Forums",
+        "NodeBB",
+        "Flarum"
+      ],
+
+      "negative_signals": [
+        "login wall preventing access to public content",
+        "single-author long-form content with no discussion structure",
+        "clearly identified news article",
+        "clearly identified official business website"
+      ]
+    },
+
+    "platform_subtypes": {
+      "description": "The classifier may additionally record the platform within community_discussion. The subtype does not change the source_type or extraction prompt.",
+
+      "values": [
+        "reddit",
+        "quora",
+        "facebook_public",
+        "twitter_x",
+        "forum_generic",
+        "other_community"
+      ]
+    },
+
+    "default_quality_tier": "medium",
+    "priority": "high",
+    "prompt_id": "community_discussion_insights",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "customer opinions are required",
+        "customer pain points are required",
+        "unmet needs are being investigated",
+        "customer complaints are being analyzed",
+        "competitor comparisons from customers are useful"
+      ],
+
+      "caution": [
+        "one post or comment must not be treated as a market-wide fact",
+        "recurring patterns should require multiple independent observations"
+      ]
+    }
+  },
+
+
+  "blog_article": {
+    "description": "An independent blog post, opinion article, or informational article that is not an official business page or recognized news publication.",
+
+    "classification_signals": {
+      "url_path_hints": [
+        "/blog/",
+        "/article/",
+        "/posts/",
+        "/insights/"
+      ],
+
+      "content_hints": [
+        "author byline",
+        "publication date",
+        "long-form prose",
+        "article headings",
+        "opinion or informational structure"
+      ]
+    },
+
+    "default_quality_tier": "low",
+    "priority": "low",
+    "prompt_id": "editorial_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "industry trends are being explored",
+        "additional competitor discovery is needed",
+        "market hypotheses are being generated"
+      ],
+
+      "caution": [
+        "do not treat unsupported blog claims as established market facts"
+      ]
+    }
+  },
+
+
+  "news_article": {
+    "description": "An article published by a recognized news organization or news publisher.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        "matches domain_lists.json:news_publishers"
+      ],
+
+      "content_hints": [
+        "publication date",
+        "author or reporter",
+        "dateline",
+        "news article structure",
+        "wire-service credit",
+        "named sources"
+      ]
+    },
+
+    "default_quality_tier": "medium",
+    "priority": "medium",
+    "prompt_id": "editorial_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "market developments are relevant",
+        "industry trends are relevant",
+        "company announcements are relevant",
+        "current events may affect the market"
+      ]
+    }
+  },
+
+
+  "research_or_educational": {
+    "description": "Academic research, industry research, educational material, government material, whitepapers, research repositories, or other research-oriented sources.",
+
+    "classification_signals": {
+      "domain_patterns": [
+        ".edu",
+        ".gov",
+        "matches known research repositories",
+        "matches domain_lists.json:research_and_educational"
+      ],
+
+      "content_hints": [
+        "Abstract",
+        "Methodology",
+        "Results",
+        "References",
+        "citations",
+        "DOI",
+        "sample size",
+        "research findings"
+      ]
+    },
+
+    "default_quality_tier": "high",
+    "priority": "medium",
+    "prompt_id": "editorial_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "prefer_when": [
+        "market research is required",
+        "consumer behavior research is relevant",
+        "marketing theory or framework evidence is required",
+        "industry statistics are required"
+      ],
+
+      "caution": [
+        "research findings must be interpreted within their study context",
+        "publication quality should not be assumed from domain alone"
+      ]
+    }
+  },
+
+
+  "other": {
+    "description": "Fallback source type used when the classifier cannot confidently assign the source to another supported category.",
+
+    "classification_signals": {},
+
+    "default_quality_tier": "low",
+    "priority": "low",
+    "prompt_id": "unknown_source_extraction",
+    "requires_fetch": true,
+
+    "selection_rules": {
+      "default_action": "process_only_if_relevant",
+      "minimum_confidence": 0.5
+    },
+
+    "notes": "Unknown does not automatically mean useless. The source may be processed using unknown_source_extraction when it contains potentially relevant information. Sources that are clearly irrelevant should be filtered out by the selector."
+  }
+}

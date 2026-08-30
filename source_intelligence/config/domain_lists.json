@@ -1,0 +1,179 @@
+{
+  "_note": "Starter recognition lists for source classification. These are hints for recognizing known platforms and URL patterns quickly. They are NOT an exhaustive list of supported websites. Unknown websites should be classified using additional signals such as URL structure, page title, search snippet, metadata, and page content.",
+
+  "marketplaces": {
+    "domains": [
+      "amazon.in",
+      "amazon.com",
+      "flipkart.com",
+      "meesho.com",
+      "myntra.com",
+      "nykaa.com",
+      "ajio.com",
+      "jiomart.com",
+      "tatacliq.com",
+      "snapdeal.com",
+      "pepperfry.com",
+      "firstcry.com",
+      "etsy.com",
+      "ebay.com",
+      "walmart.com"
+    ]
+  },
+
+  "food_and_local_commerce": {
+    "domains": [
+      "zomato.com",
+      "swiggy.com",
+      "magicpin.in",
+      "dunzo.com",
+      "zepto.com",
+      "blinkit.com"
+    ]
+  },
+
+  "review_platforms": {
+    "domains": [
+      "tripadvisor.com",
+      "trustpilot.com",
+      "g2.com",
+      "capterra.com",
+      "yelp.com",
+      "mouthshut.com",
+      "glassdoor.com",
+      "ambitionbox.com"
+    ],
+    "url_patterns": [
+      "google.com/maps",
+      "google.co.in/maps"
+    ]
+  },
+
+  "directories": {
+    "domains": [
+      "justdial.com",
+      "sulekha.com",
+      "yellowpages.com",
+      "indiamart.com",
+      "tradeindia.com",
+      "exportersindia.com",
+      "business.google.com"
+    ]
+  },
+
+  "news_publishers": {
+    "domains": [
+      "timesofindia.indiatimes.com",
+      "hindustantimes.com",
+      "livemint.com",
+      "economictimes.indiatimes.com",
+      "moneycontrol.com",
+      "reuters.com",
+      "ptinews.com",
+      "thehindu.com",
+      "indianexpress.com",
+      "business-standard.com",
+      "financialexpress.com",
+      "forbes.com",
+      "bloomberg.com",
+      "bbc.com",
+      "cnn.com"
+    ]
+  },
+
+  "community_platforms": {
+    "reddit": {
+      "domains": [
+        "reddit.com",
+        "old.reddit.com"
+      ]
+    },
+
+    "quora": {
+      "domains": [
+        "quora.com"
+      ]
+    },
+
+    "facebook_public": {
+      "domains": [
+        "facebook.com"
+      ],
+      "url_patterns": [
+        "facebook.com/groups",
+        "facebook.com/pages"
+      ]
+    },
+
+    "twitter_x": {
+      "domains": [
+        "twitter.com",
+        "x.com"
+      ]
+    },
+
+    "youtube": {
+      "domains": [
+        "youtube.com",
+        "youtu.be"
+      ]
+    },
+
+    "linkedin": {
+      "domains": [
+        "linkedin.com"
+      ],
+      "url_patterns": [
+        "linkedin.com/company",
+        "linkedin.com/posts"
+      ]
+    },
+
+    "generic_forums": {
+      "_note": "Known examples only. Generic forum detection should primarily use URL structure, page metadata, page content, and other classification signals because niche forums are numerous and unpredictable.",
+      "url_patterns": [
+        "tripadvisor.com/ShowForum",
+        "mouthshut.com/forum"
+      ]
+    }
+  },
+
+  "research_and_educational": {
+    "domains": [
+      "scholar.google.com",
+      "researchgate.net",
+      "semanticscholar.org",
+      "arxiv.org",
+      "ncbi.nlm.nih.gov",
+      "sciencedirect.com",
+      "springer.com",
+      "jstor.org",
+      "openstax.org"
+    ]
+  },
+
+  "marketing_and_industry_resources": {
+    "domains": [
+      "academy.hubspot.com",
+      "hubspot.com",
+      "mailchimp.com",
+      "semrush.com",
+      "ahrefs.com",
+      "moz.com",
+      "hootsuite.com",
+      "buffer.com",
+      "canva.com"
+    ]
+  },
+
+  "social_platforms": {
+    "domains": [
+      "instagram.com",
+      "facebook.com",
+      "youtube.com",
+      "linkedin.com",
+      "pinterest.com",
+      "tiktok.com"
+    ]
+  }
+}

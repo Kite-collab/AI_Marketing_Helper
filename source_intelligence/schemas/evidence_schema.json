@@ -1,0 +1,243 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MarketingEvidenceItem",
+  "description": "Standardized evidence item produced by the source extraction layer. Only factual claims and observations are allowed at this stage. Interpretations and recommendations are reserved for the downstream Marketing Analysis Agent.",
+  "type": "object",
+
+  "required": [
+    "evidence_id",
+    "source",
+    "insight_type",
+    "insight",
+    "evidence_text",
+    "classification",
+    "confidence"
+  ],
+
+  "properties": {
+
+    "evidence_id": {
+      "type": "string",
+      "description": "Stable identifier generated from the source URL and insight text, used for deduplication and evidence reference."
+    },
+
+    "source": {
+      "type": "object",
+
+      "required": [
+        "url",
+        "type",
+        "title"
+      ],
+
+      "properties": {
+
+        "url": {
+          "type": "string",
+          "description": "Original source URL from which the evidence was extracted."
+        },
+
+        "type": {
+          "type": "string",
+          "enum": [
+            "official_website",
+            "product_page",
+            "marketplace",
+            "community_discussion",
+            "review_platform",
+            "business_directory",
+            "blog_article",
+            "news_article",
+            "research_or_educational",
+            "other"
+          ],
+          "description": "Source type assigned by the source classifier and defined in source_registry.json."
+        },
+
+        "title": {
+          "type": "string",
+          "description": "Title of the source page or result."
+        },
+
+        "quality_tier": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "Quality tier assigned using quality_tiers.json."
+        },
+
+        "domain": {
+          "type": "string",
+          "description": "Domain from which the evidence was obtained."
+        }
+
+      },
+
+      "additionalProperties": false
+    },
+
+
+    "extraction_meta": {
+      "type": "object",
+
+      "properties": {
+
+        "prompt_id": {
+          "type": "string",
+          "description": "Identifier of the extraction prompt used from extraction_prompts.json."
+        },
+
+        "extracted_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the evidence was extracted."
+        },
+
+        "classifier_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confidence assigned by the source classifier before extraction."
+        }
+
+      },
+
+      "additionalProperties": false
+    },
+
+
+    "insight_type": {
+      "type": "string",
+      "description": "Category of the extracted marketing evidence, for example customer_pain_point, pricing_fact, positioning_signal, competitor_comparison, business_info, customer_need, or market_trend."
+    },
+
+
+    "insight": {
+      "type": "string",
+      "description": "The extracted evidence expressed as a clear, concise statement without adding unsupported assumptions."
+    },
+
+
+    "evidence_text": {
+      "type": "string",
+      "description": "Quoted or closely paraphrased text from the source that directly supports the extracted insight."
+    },
+
+
+    "classification": {
+      "type": "string",
+      "enum": [
+        "fact",
+        "observation"
+      ],
+      "description": "Classification assigned by the extraction layer. Only fact or observation is permitted. Interpretation and recommendation are reserved for the downstream Marketing Analysis Agent."
+    },
+
+
+    "claim_type": {
+      "type": [
+        "string",
+        "null"
+      ],
+
+      "enum": [
+        "factual_claim",
+        "opinion",
+        "analysis",
+        "research_finding",
+        "recommendation",
+        null
+      ],
+
+      "description": "Used primarily for editorial_extraction items to distinguish factual claims, opinions, analysis, research findings, and recommendations stated by the source. This describes the source content and does not override the extraction-layer classification restriction."
+    },
+
+
+    "recurring_pattern": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indicates whether the insight represents a recurring pattern supported by multiple independent observations."
+    },
+
+
+    "mentioned_by_count": {
+      "type": [
+        "integer",
+        "null"
+      ],
+
+      "minimum": 1,
+
+      "description": "Number of independent source observations supporting the recurring pattern, when applicable."
+    },
+
+
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Confidence that the extracted evidence is accurately supported by the source."
+    },
+
+
+    "dedup_cluster_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Identifier used to group semantically duplicate or highly similar evidence items."
+    },
+
+
+    "related_business": {
+      "type": "object",
+
+      "properties": {
+
+        "is_own_business": {
+          "type": "boolean"
+        },
+
+        "is_competitor": {
+          "type": "boolean"
+        },
+
+        "matched_competitor_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+
+      },
+
+      "additionalProperties": false
+    },
+
+
+    "platform": {
+      "type": [
+        "string",
+        "null"
+      ],
+
+      "enum": [
+        "reddit",
+        "quora",
+        "facebook_public",
+        "twitter_x",
+        "forum_generic",
+        "other_community",
+        null
+      ],
+
+      "description": "Specific community platform from which the evidence was obtained. Populated only when source.type is community_discussion."
+    }
+
+  },
+
+  "additionalProperties": false
+}

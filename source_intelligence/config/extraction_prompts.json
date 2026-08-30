@@ -1,0 +1,488 @@
+{
+  "_note": "Source-specific extraction instructions used by the future extraction agent. These prompts are selected by source_type through source_registry.json. They are not tied to individual domains, so multiple websites can use the same extraction logic.",
+
+  "official_website_extraction": {
+    "task": "Extract factual business, product, pricing, positioning, branding, and marketing information stated on the business's own website.",
+
+    "when_to_use": "source_type is official_website or product_page",
+
+    "where_to_look": [
+      "homepage",
+      "product/service pages",
+      "pricing page",
+      "about page",
+      "FAQ page",
+      "offers/promotions page",
+      "contact/location page",
+      "membership/subscription page",
+      "blog or resources section when relevant"
+    ],
+
+    "fields_to_extract": [
+      "business_name",
+      "products_or_services",
+      "pricing",
+      "packages_or_plans",
+      "target_audience_signals",
+      "value_proposition",
+      "usps_differentiators",
+      "brand_messaging_tone",
+      "positioning_signals",
+      "offers_promotions",
+      "calls_to_action",
+      "acquisition_channels_mentioned",
+      "retention_mechanisms_mentioned",
+      "contact_or_location_info"
+    ],
+
+    "fields_to_ignore": [
+      "do not extract information about competitors mentioned on this site as if it were about THIS business",
+      "do not extract prices in a currency or unit that is not explicitly stated",
+      "do not treat generic marketing words such as best, premium, amazing, or number one as verified differentiators"
+    ],
+
+    "extraction_rules": [
+      "Only extract information explicitly supported by the page.",
+      "Do not invent missing information.",
+      "If a field is not available, return null.",
+      "If pricing is shown as a range or starting price, preserve it exactly as written.",
+      "Distinguish a stated USP from a generic marketing adjective.",
+      "Separate business facts from marketing claims.",
+      "If a claim cannot be verified from the page, label it as a claim rather than a fact."
+    ],
+
+    "validation_rules": [
+      "pricing values must preserve the currency shown in the source",
+      "at least one of products_or_services, pricing, or value_proposition should be available; otherwise flag the source as low_yield"
+    ],
+
+    "evidence_requirements": [
+      "source URL",
+      "exact or closely paraphrased supporting text",
+      "page section where the evidence was found"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "0.9 for information directly shown in clearly labeled sections such as pricing tables",
+      "0.6 for information requiring light interpretation of page text",
+      "0.3 for weak signals inferred from tone or presentation"
+    ]
+  },
+
+
+  "community_discussion_insights": {
+    "task": "Extract customer opinions, pain points, needs, complaints, experiences, comparisons, and unmet needs from publicly accessible community discussions.",
+
+    "when_to_use": "source_type is community_discussion",
+
+    "where_to_look": [
+      "original post or question",
+      "top-level comments/replies/answers",
+      "highly-upvoted or accepted answers when visible",
+      "relevant discussion replies",
+      "thread title and context"
+    ],
+
+    "fields_to_extract": [
+      "pain_points",
+      "customer_needs",
+      "complaints",
+      "positive_experiences",
+      "negative_experiences",
+      "competitor_comparisons",
+      "purchase_motivations",
+      "reasons_for_rejection",
+      "feature_requests",
+      "price_sensitivity_signals",
+      "unmet_needs",
+      "recurring_patterns",
+      "platform"
+    ],
+
+    "fields_to_ignore": [
+      "usernames",
+      "profile information",
+      "personally identifying information",
+      "unnecessary personal details",
+      "demographics not explicitly stated",
+      "bot messages",
+      "moderator messages",
+      "removed-content notices",
+      "irrelevant conversation"
+    ],
+
+    "extraction_rules": [
+      "Treat a single person's opinion as an individual observation, not a market-wide fact.",
+      "Use phrases such as a user reported or one commenter mentioned when describing individual opinions.",
+      "If 3 or more independent people raise the same point, mark it as a recurring pattern.",
+      "Do not infer age, gender, income, location, or other demographic characteristics unless explicitly stated.",
+      "Separate customer questions from customer opinions.",
+      "Preserve the most specific publicly available source URL.",
+      "Do not store unnecessary personal information.",
+      "Distinguish recurring patterns from isolated complaints.",
+      "A high number of replies alone does not prove that an issue is a recurring pattern."
+    ],
+
+    "validation_rules": [
+      "individual opinions must be classified as observation",
+      "recurring_pattern should only be true when multiple independent people support the same point",
+      "platform must identify the community source where possible"
+    ],
+
+    "evidence_requirements": [
+      "quoted or closely paraphrased discussion text",
+      "source URL",
+      "platform",
+      "whether the insight is an individual observation or recurring pattern",
+      "number of independent mentions when a recurring pattern is identified"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "0.7 for a clear individual opinion",
+      "0.85 for a recurring pattern supported by 3 or more independent people",
+      "0.3 for vague, sarcastic, or ambiguous content"
+    ]
+  },
+
+
+  "marketplace_extraction": {
+    "task": "Extract structured product or business listing information from a publicly accessible marketplace or commerce platform.",
+
+    "when_to_use": "source_type is marketplace",
+
+    "where_to_look": [
+      "listing title/header",
+      "price block",
+      "discount/offer section",
+      "ratings and reviews summary",
+      "product description",
+      "features/specifications",
+      "visible customer reviews",
+      "seller information when relevant"
+    ],
+
+    "fields_to_extract": [
+      "brand",
+      "product_or_business_name",
+      "category",
+      "price",
+      "discount_or_offer",
+      "rating",
+      "review_count",
+      "features_listed",
+      "product_claims",
+      "benefits_stated",
+      "complaints_visible_on_page",
+      "competing_products_shown_on_same_page"
+    ],
+
+    "fields_to_ignore": [
+      "individual reviewer names",
+      "reviewer profiles",
+      "unnecessary personal information",
+      "automatically suggested products unless clearly identified as competitors",
+      "delivery information unless it is relevant to the marketing value proposition"
+    ],
+
+    "extraction_rules": [
+      "Extract price, rating, and review count exactly as displayed.",
+      "Treat price, rating, discount, and availability as time-sensitive information.",
+      "Preserve the extraction timestamp for time-sensitive fields.",
+      "Keep seller-written claims separate from customer-written opinions.",
+      "Do not treat one customer review as a market-wide fact.",
+      "Do not calculate or modify ratings when the marketplace already provides an aggregate rating."
+    ],
+
+    "validation_rules": [
+      "price should include currency when shown",
+      "rating should include the rating scale when available",
+      "review_count should be numeric when clearly displayed"
+    ],
+
+    "evidence_requirements": [
+      "listing URL",
+      "extraction timestamp",
+      "supporting text for price/rating/review information"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "0.9 for clearly displayed structured fields such as price and rating",
+      "0.5 for information derived from free-text product descriptions"
+    ]
+  },
+
+
+  "review_platform_extraction": {
+    "task": "Extract customer feedback, recurring positive and negative themes, complaints, strengths, and expectations from a public review platform.",
+
+    "when_to_use": "source_type is review_platform",
+
+    "where_to_look": [
+      "overall rating summary",
+      "rating breakdown",
+      "individual review text",
+      "recent reviews when visible",
+      "business owner responses",
+      "review summaries generated by the platform when clearly identified"
+    ],
+
+    "fields_to_extract": [
+      "recurring_positive_themes",
+      "recurring_negative_themes",
+      "specific_complaints",
+      "specific_strengths",
+      "pricing_related_feedback",
+      "customer_expectations_signals",
+      "competitor_comparisons_mentioned",
+      "overall_rating",
+      "rating_breakdown_by_category"
+    ],
+
+    "fields_to_ignore": [
+      "reviewer names",
+      "reviewer profile information",
+      "profile photos",
+      "spam",
+      "off-topic reviews",
+      "duplicate reviews"
+    ],
+
+    "extraction_rules": [
+      "A recurring theme requires evidence from at least 2 separate reviews.",
+      "A single complaint or compliment must remain a specific complaint or strength rather than a recurring theme.",
+      "Do not treat the overall rating as an explanation of why customers are satisfied or dissatisfied.",
+      "If a business owner responds to a review, keep the response separate from the customer feedback.",
+      "Use the platform's displayed aggregate rating rather than calculating a new average."
+    ],
+
+    "validation_rules": [
+      "recurring themes must contain evidence from at least 2 separate reviews",
+      "overall rating must preserve its rating scale when available"
+    ],
+
+    "evidence_requirements": [
+      "source URL",
+      "supporting review snippets",
+      "number of reviews supporting the theme",
+      "overall rating when available"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "confidence should increase when the same theme appears across multiple independent reviews",
+      "single-review observations should have lower confidence than recurring themes"
+    ]
+  },
+
+
+  "business_directory_extraction": {
+    "task": "Extract publicly listed factual business information from business directories and local business listing pages.",
+
+    "when_to_use": "source_type is business_directory",
+
+    "where_to_look": [
+      "listing header",
+      "category/tags",
+      "address/location",
+      "business description",
+      "products/services",
+      "aggregate rating",
+      "public business information"
+    ],
+
+    "fields_to_extract": [
+      "business_name",
+      "category",
+      "location",
+      "public_description",
+      "products_or_services_listed",
+      "publicly_listed_business_contact_info",
+      "aggregate_rating_if_shown"
+    ],
+
+    "fields_to_ignore": [
+      "personal contact information of individual employees or owners",
+      "private information",
+      "unverified claims",
+      "owner badges as factual evidence"
+    ],
+
+    "extraction_rules": [
+      "Only extract information publicly presented as business information.",
+      "Preserve the information as listed rather than guessing missing details.",
+      "If multiple directories show different information, preserve each source separately.",
+      "Do not resolve conflicting information without additional evidence."
+    ],
+
+    "validation_rules": [
+      "location should only be populated when supported by the source",
+      "business-level contact information should remain separate from personal information"
+    ],
+
+    "evidence_requirements": [
+      "source URL",
+      "supporting listing text"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "0.85 for clearly listed structured information",
+      "0.5 for information interpreted from free-text descriptions"
+    ]
+  },
+
+
+  "editorial_extraction": {
+    "task": "Extract marketing-relevant information from blogs, news articles, research papers, educational resources, and other editorial sources while separating facts, research findings, opinions, analysis, and recommendations.",
+
+    "when_to_use": "source_type is blog_article, news_article, or research_or_educational",
+
+    "where_to_look": [
+      "headline",
+      "lead/introduction",
+      "main relevant sections",
+      "data and statistics",
+      "research findings",
+      "named sources",
+      "author conclusions",
+      "author recommendations",
+      "publication date"
+    ],
+
+    "fields_to_extract": [
+      "relevant_factual_claims",
+      "relevant_opinions_or_analysis",
+      "cited_data_or_statistics",
+      "cited_sources_if_named",
+      "research_findings",
+      "author_recommendations",
+      "publish_date"
+    ],
+
+    "fields_to_ignore": [
+      "information unrelated to the marketing question",
+      "irrelevant personal anecdotes",
+      "advertising content unrelated to the analysis",
+      "unsupported claims presented without evidence"
+    ],
+
+    "extraction_rules": [
+      "Only extract information relevant to the marketing question.",
+      "Every extracted item must be labeled as factual_claim, opinion, analysis, research_finding, or recommendation.",
+      "Do not treat a blog author's opinion as an established market fact.",
+      "If an article cites another study or source, preserve that citation separately.",
+      "For research sources, extract methodology, sample size, and study context when available.",
+      "Do not treat a cited source as automatically proving the author's interpretation."
+    ],
+
+    "validation_rules": [
+      "every extracted item must contain an explicit claim_type",
+      "claim_type must be factual_claim, opinion, analysis, research_finding, or recommendation"
+    ],
+
+    "evidence_requirements": [
+      "source URL",
+      "publication date when available",
+      "supporting text",
+      "claim type",
+      "named source or study when cited"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "opinion and analysis should have lower confidence than directly supported facts",
+      "research findings can receive higher confidence when methodology and primary evidence are clearly provided",
+      "unsupported claims should receive low confidence"
+    ]
+  },
+
+
+  "unknown_source_extraction": {
+    "task": "Extract only clearly supported marketing-relevant information from a source whose exact source type is unknown or could not be confidently classified.",
+
+    "when_to_use": "source_type is unknown or classifier confidence is below the configured threshold",
+
+    "where_to_look": [
+      "page title",
+      "main heading",
+      "main page content",
+      "pricing/product information",
+      "customer feedback",
+      "publication information",
+      "business information",
+      "page metadata where useful"
+    ],
+
+    "fields_to_extract": [
+      "business_or_brand_name",
+      "products_or_services",
+      "pricing",
+      "customer_insights",
+      "competitor_mentions",
+      "market_trends",
+      "relevant_claims",
+      "publication_date",
+      "source_description"
+    ],
+
+    "fields_to_ignore": [
+      "information unrelated to the marketing question",
+      "personal information",
+      "unsupported assumptions",
+      "information that cannot be connected to the source"
+    ],
+
+    "extraction_rules": [
+      "Do not force the source into a known source category.",
+      "Only extract information directly supported by the available content.",
+      "Clearly identify the source as unknown when classification confidence is low.",
+      "Do not treat assumptions or interpretations as facts.",
+      "If the page does not contain useful marketing information, return low_yield.",
+      "Preserve the original source URL."
+    ],
+
+    "validation_rules": [
+      "source_type must remain unknown when classification is uncertain",
+      "every extracted item must contain supporting evidence",
+      "unsupported fields must be null rather than fabricated"
+    ],
+
+    "evidence_requirements": [
+      "source URL",
+      "source title",
+      "supporting text",
+      "reason the information is considered relevant"
+    ],
+
+    "output_schema": {
+      "$ref": "../schemas/evidence_schema.json"
+    },
+
+    "confidence_rules": [
+      "confidence should be lower when the source type cannot be established",
+      "directly stated information can still receive high confidence even when source type is unknown",
+      "inferred information should receive lower confidence"
+    ]
+  }
+}

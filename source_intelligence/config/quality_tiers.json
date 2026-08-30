@@ -1,0 +1,179 @@
+{
+  "_note": "Defines source-quality tiers used by the source selector and evidence validator. Quality indicates how suitable a source is for a particular type of claim; it does not mean that lower-tier sources are useless. A low-tier source may still be valuable for customer opinions, discovery, or hypothesis generation.",
+
+  "high": {
+    "description": "Primary, directly attributable, or highly authoritative sources suitable for factual business and market claims.",
+    
+    "typical_sources": [
+      "official business website",
+      "official product/service page",
+      "official pricing page",
+      "government source",
+      "primary research publication",
+      "original research dataset",
+      "official company announcement"
+    ],
+
+    "suitable_for": [
+      "business information",
+      "products and services",
+      "official pricing",
+      "official offers",
+      "stated positioning",
+      "company claims",
+      "research findings when directly sourced"
+    ],
+
+    "base_score": 3,
+
+    "confidence_guidance": "High confidence when the information is directly stated, clearly attributable, and supported by page evidence.",
+
+    "downgrade_conditions": [
+      "information is outdated or publication date is significantly old for a time-sensitive claim",
+      "information appears to be copied from another source",
+      "claim is promotional but presented as objective fact",
+      "page content is incomplete or inaccessible",
+      "source identity cannot be verified"
+    ]
+  },
+
+  "medium": {
+    "description": "Useful secondary or platform-based sources that provide valuable market, customer, product, or business signals but may not represent an authoritative primary source.",
+
+    "typical_sources": [
+      "established marketplace",
+      "established review platform",
+      "business directory",
+      "credible news publication",
+      "industry publication",
+      "public community discussion with meaningful context"
+    ],
+
+    "suitable_for": [
+      "market observations",
+      "customer feedback",
+      "competitor discovery",
+      "product comparisons",
+      "price observations",
+      "ratings and review patterns",
+      "industry trends",
+      "customer pain points"
+    ],
+
+    "base_score": 2,
+
+    "confidence_guidance": "Medium confidence. Confidence should depend on the type of information, amount of supporting evidence, and reliability of the platform.",
+
+    "downgrade_conditions": [
+      "information is based on a single unverified user contribution",
+      "page contains limited evidence",
+      "source is outdated for a time-sensitive claim",
+      "content appears heavily promotional",
+      "information conflicts with a stronger primary source without explanation"
+    ]
+  },
+
+  "low": {
+    "description": "Sources that may be useful for discovering ideas, opinions, leads, or hypotheses but should not normally be treated as authoritative evidence.",
+
+    "typical_sources": [
+      "unknown blog",
+      "unverified article",
+      "individual forum post",
+      "single social media post",
+      "anonymous discussion",
+      "content-farm style article",
+      "unknown or poorly attributable website"
+    ],
+
+    "suitable_for": [
+      "idea discovery",
+      "potential customer pain points",
+      "hypothesis generation",
+      "competitor discovery",
+      "finding additional sources to investigate"
+    ],
+
+    "base_score": 1,
+
+    "confidence_guidance": "Low confidence unless the information is directly observable and independently corroborated.",
+
+    "downgrade_conditions": [
+      "source author is unknown",
+      "claim has no supporting evidence",
+      "content is clearly promotional or biased",
+      "information cannot be independently verified",
+      "source appears unreliable or misleading"
+    ]
+  },
+
+  "quality_adjustment_rules": {
+    "corroboration": {
+      "description": "Independent sources supporting the same claim can increase confidence.",
+      "adjustment": "increase confidence when multiple independent credible sources agree"
+    },
+
+    "primary_source_available": {
+      "description": "When a primary source is available, prefer it over a secondary source for the same factual claim.",
+      "adjustment": "prefer high-quality primary source"
+    },
+
+    "time_sensitive_information": {
+      "description": "Pricing, discounts, ratings, availability, and campaigns can change over time.",
+      "adjustment": "reduce confidence when the source is old or the extraction timestamp is unavailable"
+    },
+
+    "single_user_opinion": {
+      "description": "A single customer or community member represents an individual observation.",
+      "adjustment": "do not treat as a market-wide fact"
+    },
+
+    "recurring_customer_pattern": {
+      "description": "The same customer issue appearing independently across multiple reviews or discussion participants is stronger evidence of a recurring pattern.",
+      "adjustment": "increase confidence according to the number and independence of supporting observations"
+    },
+
+    "conflicting_sources": {
+      "description": "Conflicting information should not be silently resolved.",
+      "adjustment": "preserve both sources, identify the conflict, and prefer the stronger or more recent source where appropriate"
+    },
+
+    "unknown_source": {
+      "description": "A source not present in domain_lists.json is not automatically low quality.",
+      "adjustment": "classify using additional signals such as page content, attribution, URL structure, publication information, and evidence quality"
+    }
+  },
+
+  "claim_type_guidance": {
+    "fact": {
+      "preferred_quality": [
+        "high"
+      ],
+      "minimum_evidence": "Directly supported by the source."
+    },
+
+    "observation": {
+      "preferred_quality": [
+        "medium",
+        "high"
+      ],
+      "minimum_evidence": "Clearly observable information or a clearly attributed individual observation."
+    },
+
+    "interpretation": {
+      "preferred_quality": [
+        "medium",
+        "high"
+      ],
+      "minimum_evidence": "Must clearly identify the evidence from which the interpretation was derived."
+    },
+
+    "recommendation": {
+      "preferred_quality": [
+        "high",
+        "medium"
+      ],
+      "minimum_evidence": "Must be based on previously collected evidence and must not introduce unsupported facts."
+    }
+  }
+}
