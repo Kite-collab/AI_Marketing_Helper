@@ -85,6 +85,39 @@ The system is designed to support marketing analysis such as:
 
 ---
 
+## 3.1 Week 2: Competitor Relevance Scoring
+
+`competitor_scoring.py` ranks candidate competitors against a Business DNA
+profile using an explainable 100-point rubric:
+
+| Criterion | Maximum points |
+|---|---:|
+| Same industry | 30 |
+| Similar product or service | 25 |
+| Same location | 15 |
+| Similar price range | 15 |
+| Same target audience | 15 |
+
+Each result includes the total score and an attribute-level breakdown showing
+the business value, competitor value, match type, and points. Text fields
+support exact and partial matches; overlapping price ranges receive full or
+partial credit. Missing competitor data is reported as `missing_data` rather
+than guessed.
+
+Run the supplied demo from the repository root:
+
+```bash
+python competitor_scoring.py examples/business_profile.json examples/candidate_competitors.json
+```
+
+Run the tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+---
+
 ## 4. Key Innovation
 
 The main innovation is not simply using an LLM to generate marketing advice.

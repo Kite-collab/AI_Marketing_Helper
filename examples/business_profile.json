@@ -1,0 +1,8 @@
+{
+  "business_name": "GlowStart",
+  "industry": "Skincare",
+  "products_services": ["face wash", "moisturizer", "sunscreen"],
+  "location": "India",
+  "price_range": "₹300-700",
+  "target_audience": "college students"
+}

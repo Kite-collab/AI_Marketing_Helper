@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Campus Glow",
+    "industry": "Skincare brand",
+    "products_services": ["face wash", "sunscreen", "moisturizer"],
+    "location": "India",
+    "price_range": "₹350-650",
+    "target_audience": "college students",
+    "source_url": "https://example.com/campus-glow"
+  },
+  {
+    "name": "Everyday Beauty",
+    "industry": "Skincare",
+    "products_services": ["face wash", "body lotion"],
+    "location": "India",
+    "price_range": "₹600-900",
+    "target_audience": "young working professionals",
+    "source_url": "https://example.com/everyday-beauty"
+  },
+  {
+    "name": "Pune Hair Lab",
+    "industry": "Haircare",
+    "products_services": ["shampoo", "hair serum"],
+    "location": "Pune",
+    "price_range": "₹800-1200",
+    "target_audience": "working professionals",
+    "source_url": "https://example.com/pune-hair-lab"
+  }
+]
