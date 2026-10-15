@@ -1,0 +1,10 @@
+{
+  "document_name": "Marketing Management Kotler Keller 14e",
+  "chunk_count": 7374,
+  "page_count": 812,
+  "embedding_model": "all-MiniLM-L6-v2",
+  "chunk_size": 512,
+  "chunk_overlap": 64,
+  "faiss_dim": 384,
+  "ingested_at": "2026-10-15T13:18:00.320965+00:00"
+}

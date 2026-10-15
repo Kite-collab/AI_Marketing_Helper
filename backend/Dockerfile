@@ -1,0 +1,52 @@
+# ── AI Marketing Intelligence — Backend Dockerfile ───────────────────────────
+# Build context: repository root (Railway default)
+# Dockerfile path: backend/Dockerfile
+#
+# Railway mounts a persistent volume at /app/data so SQLite, run artifacts,
+# and the FAISS knowledge base survive redeployments.
+
+FROM python:3.11-slim
+
+# ── System dependencies ────────────────────────────────────────────────────────
+# libgl1 + libglib2.0-0  : PyMuPDF (fitz) rendering libs
+# libgomp1               : OpenMP for faiss-cpu
+# libxml2 + libxslt1.1   : lxml HTML parser
+# curl                   : health-check
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    libxml2 \
+    libxslt1.1 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Working directory ─────────────────────────────────────────────────────────
+WORKDIR /app
+
+# ── Python dependencies ───────────────────────────────────────────────────────
+# Copy requirements first to leverage Docker layer caching
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ── Application source ────────────────────────────────────────────────────────
+COPY backend/ .
+
+# ── Data directories ──────────────────────────────────────────────────────────
+# These are created inside the image as a fallback.
+# On Railway, /app/data is replaced by the persistent volume mount.
+RUN mkdir -p data/runs data/knowledge_base data/uploads
+
+# ── Port ──────────────────────────────────────────────────────────────────────
+# Railway injects $PORT at runtime. 8000 is the local default.
+EXPOSE 8000
+
+# ── Health check ──────────────────────────────────────────────────────────────
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
+
+# ── Startup ───────────────────────────────────────────────────────────────────
+# Shell form so ${PORT:-8000} is expanded.
+# --host 0.0.0.0 is required for Railway to route external traffic in.
+# --workers 1 because SQLite WAL does not support multi-process writes safely.
+CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

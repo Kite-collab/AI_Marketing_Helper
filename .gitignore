@@ -56,15 +56,17 @@ ENV/
 *.sqlite3
 backend/data/app.db
 
-# Runtime artifacts
+# Runtime artifacts — too large and machine-specific, not committed
 backend/data/runs/
-backend/data/knowledge_base/
 backend/data/uploads/
 
-# Vector indexes
-*.faiss
-*.index
-*.pkl
+# Knowledge base (FAISS index + chunks) IS committed — see backend/data/knowledge_base/
+# The PDF source book IS committed via Git LFS — see backend/data/books/
+# Do NOT add backend/data/knowledge_base/ here.
+
+# SQLite WAL/SHM journal files (transient, regenerated automatically)
+*.db-shm
+*.db-wal
 
 # Node / Next.js
 node_modules/

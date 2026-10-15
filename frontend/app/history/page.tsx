@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { RunListItem } from "@/types";
-import { formatDate, formatRelative } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { BarChart3, Clock, CheckCircle2, XCircle, AlertCircle, ArrowLeft, Plus } from "lucide-react";
 
 function StatusIcon({ status }: { status: string }) {
@@ -86,22 +86,20 @@ export default function HistoryPage() {
                         run.status === "completed_with_warnings" ? "bg-amber-500/10 text-amber-400 border-amber-500/25" :
                         "bg-blue-500/10 text-blue-400 border-blue-500/25"
                       }`}>
-                        {run.status.replace("_", " ")}
+                        {run.status === "completed" || run.status === "completed_with_warnings" ? "Complete" : run.status === "failed" ? "Failed" : run.status === "running" ? "Running" : "Queued"}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <span>Run {run.id.slice(0, 8)}</span>
-                      <span>·</span>
                       <span>{run.evidence_count} evidence items</span>
                       <span>·</span>
                       <span>{run.recommendation_count} recommendations</span>
                       <span>·</span>
-                      <span>{formatRelative(run.created_at)}</span>
+                      <span>{formatDate(run.created_at)}</span>
                     </div>
                   </div>
                   <div className="text-right hidden sm:block">
                     <div className="text-slate-500 text-xs">{formatDate(run.created_at)}</div>
-                    {run.completed_at && <div className="text-slate-600 text-xs">Completed {formatRelative(run.completed_at)}</div>}
+                    {run.completed_at && <div className="text-slate-600 text-xs">Finished {formatDate(run.completed_at)}</div>}
                   </div>
                 </div>
               </button>
