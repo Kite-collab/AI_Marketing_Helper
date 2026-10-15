@@ -1,0 +1,166 @@
+"""
+Webpage fetcher service.
+Fetches HTML, extracts text, handles errors per-source with isolation.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Optional
+from urllib.parse import urlparse
+
+import httpx
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+USER_AGENT = (
+    "Mozilla/5.0 (compatible; AIMarketingBot/1.0; +https://localhost/bot)"
+)
+
+MAX_CONTENT_BYTES = 50_000  # ~50KB per page
+
+
+@dataclass
+class FetchResult:
+    url: str
+    final_url: Optional[str]
+    status: str  # fetched | snippet_only | unavailable
+    content: Optional[str]
+    fetch_timestamp: datetime
+    error: Optional[str] = None
+    content_type: Optional[str] = None
+
+
+class PageFetcher:
+    """
+    Fetches web pages with:
+    - HTTP timeouts
+    - Bounded retries (transient errors only)
+    - HTML text extraction
+    - Per-source failure isolation
+    - Content-type checks (only processes text/html)
+    """
+
+    def __init__(self):
+        self._timeout = httpx.Timeout(
+            connect=5.0,
+            read=settings.page_fetch_timeout_seconds,
+            write=5.0,
+            pool=5.0,
+        )
+
+    def fetch(self, url: str, snippet: Optional[str] = None) -> FetchResult:
+        """Fetch a single URL. Never raises – always returns a FetchResult."""
+        now = datetime.now(timezone.utc)
+
+        for attempt in range(settings.page_fetch_retries + 1):
+            try:
+                with httpx.Client(
+                    timeout=self._timeout,
+                    follow_redirects=True,
+                    headers={"User-Agent": USER_AGENT},
+                    max_redirects=5,
+                ) as client:
+                    response = client.get(url)
+
+                content_type = response.headers.get("content-type", "")
+                final_url = str(response.url)
+
+                if response.status_code == 200:
+                    if "text/html" not in content_type and "text/plain" not in content_type:
+                        return FetchResult(
+                            url=url,
+                            final_url=final_url,
+                            status="snippet_only",
+                            content=snippet,
+                            fetch_timestamp=now,
+                            content_type=content_type,
+                            error=f"Non-HTML content type: {content_type}",
+                        )
+
+                    text = self._extract_text(response.text)
+                    logger.debug("Fetched %r → %d chars", url[:80], len(text))
+                    return FetchResult(
+                        url=url,
+                        final_url=final_url,
+                        status="fetched",
+                        content=text[:MAX_CONTENT_BYTES],
+                        fetch_timestamp=now,
+                        content_type=content_type,
+                    )
+
+                elif response.status_code in (403, 401, 404, 410):
+                    # Non-retryable client errors
+                    return FetchResult(
+                        url=url,
+                        final_url=final_url,
+                        status="snippet_only",
+                        content=snippet,
+                        fetch_timestamp=now,
+                        error=f"HTTP {response.status_code}",
+                    )
+
+                else:
+                    # Retryable server error
+                    if attempt < settings.page_fetch_retries:
+                        logger.warning("HTTP %d from %r; retrying (attempt %d)",
+                                       response.status_code, url[:60], attempt + 1)
+                        continue
+                    return FetchResult(
+                        url=url,
+                        final_url=None,
+                        status="unavailable",
+                        content=snippet,
+                        fetch_timestamp=now,
+                        error=f"HTTP {response.status_code} after retries",
+                    )
+
+            except httpx.TimeoutException:
+                if attempt < settings.page_fetch_retries:
+                    logger.warning("Timeout fetching %r; retrying (attempt %d)", url[:60], attempt + 1)
+                    continue
+                return FetchResult(
+                    url=url,
+                    final_url=None,
+                    status="unavailable",
+                    content=snippet,
+                    fetch_timestamp=now,
+                    error="Timeout after retries",
+                )
+            except Exception as exc:
+                return FetchResult(
+                    url=url,
+                    final_url=None,
+                    status="unavailable",
+                    content=snippet,
+                    fetch_timestamp=now,
+                    error=str(exc)[:200],
+                )
+
+        return FetchResult(
+            url=url, final_url=None, status="unavailable",
+            content=snippet, fetch_timestamp=now, error="All retries exhausted",
+        )
+
+    def _extract_text(self, html: str) -> str:
+        """Extract readable text from HTML using BeautifulSoup."""
+        try:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(html, "html.parser")
+
+            # Remove script, style, nav, footer elements
+            for tag in soup(["script", "style", "nav", "footer", "header", "aside"]):
+                tag.decompose()
+
+            text = soup.get_text(separator=" ", strip=True)
+            # Collapse whitespace
+            text = re.sub(r"\s+", " ", text).strip()
+            return text
+        except ImportError:
+            # Fallback: strip tags with regex (less accurate)
+            clean = re.sub(r"<[^>]+>", " ", html)
+            return re.sub(r"\s+", " ", clean).strip()
