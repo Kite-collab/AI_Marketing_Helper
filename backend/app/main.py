@@ -30,7 +30,6 @@ def create_app() -> FastAPI:
     )
 
     # ── CORS ───────────────────────────────────────────────────────────────────
-    # ── CORS ───────────────────────────────────────────────────────────────────
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -65,14 +64,9 @@ def create_app() -> FastAPI:
         logger.info("Initializing database...")
         init_db()
         logger.info("AI Marketing Intelligence API started.")
-        if not settings.groq_available:
-            logger.warning("GROQ_API_KEY not set. LLM explanations will use deterministic fallback.")
-        if not settings.tavily_available:
-            logger.warning("TAVILY_API_KEY not set. Web research will be skipped.")
-        if not settings.knowledge_base_available:
-            logger.info("Knowledge base not ingested yet. Use POST /api/v1/knowledge-base/ingest.")
 
     return app
+
 
 
 app = create_app()
