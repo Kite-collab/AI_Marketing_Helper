@@ -30,7 +30,8 @@ def create_app() -> FastAPI:
     )
 
     # ── CORS ───────────────────────────────────────────────────────────────────
-        app.add_middleware(
+    # ── CORS ───────────────────────────────────────────────────────────────────
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=[
             settings.frontend_origin,
