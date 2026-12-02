@@ -1,0 +1,17 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: ai-marketing-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      - PORT=8000
+    ports:
+      # Exposes FastAPI on host port 80 so AWS CloudFront can connect over HTTP
+      - "80:8000"
+    volumes:
+      # Persists SQLite (app.db), run artifacts, uploads, and the FAISS knowledge base
+      - ./backend/data:/app/data
+    restart: unless-stopped

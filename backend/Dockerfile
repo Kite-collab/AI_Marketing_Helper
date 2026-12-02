@@ -1,9 +1,9 @@
 # ── AI Marketing Intelligence — Backend Dockerfile ───────────────────────────
-# Build context: repository root (Railway default)
+# Build context: repository root
 # Dockerfile path: backend/Dockerfile
 #
-# Railway mounts a persistent volume at /app/data so SQLite, run artifacts,
-# and the FAISS knowledge base survive redeployments.
+# Mount a persistent host directory at /app/data (see docker-compose.yml) so
+# SQLite, run artifacts, and the FAISS knowledge base survive redeployments.
 
 FROM python:3.11-slim
 
@@ -34,11 +34,11 @@ COPY backend/ .
 
 # ── Data directories ──────────────────────────────────────────────────────────
 # These are created inside the image as a fallback.
-# On Railway, /app/data is replaced by the persistent volume mount.
+# In production, /app/data is backed by the host bind mount (./backend/data).
 RUN mkdir -p data/runs data/knowledge_base data/uploads
 
 # ── Port ──────────────────────────────────────────────────────────────────────
-# Railway injects $PORT at runtime. 8000 is the local default.
+# Optional $PORT override at runtime. 8000 is the default.
 EXPOSE 8000
 
 # ── Health check ──────────────────────────────────────────────────────────────
@@ -47,6 +47,6 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
 
 # ── Startup ───────────────────────────────────────────────────────────────────
 # Shell form so ${PORT:-8000} is expanded.
-# --host 0.0.0.0 is required for Railway to route external traffic in.
+# --host 0.0.0.0 allows Docker / CloudFront traffic from outside the container.
 # --workers 1 because SQLite WAL does not support multi-process writes safely.
 CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

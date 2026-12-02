@@ -40,9 +40,8 @@ class Settings(BaseSettings):
     # On localhost this is still safe — the OS firewall controls exposure.
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
-    # Railway injects $PORT automatically. This field reads it so that
-    # the startup command can use settings.effective_port if needed.
-    port: int = 8000  # Populated from $PORT env var on Railway
+    # Optional $PORT override (injected by Docker / hosting environment).
+    port: int = 8000
 
     # ── Research limits ────────────────────────────────────────────────────────
     max_queries_per_run: int = 18

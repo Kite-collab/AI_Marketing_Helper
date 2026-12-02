@@ -1,0 +1,27 @@
+# Root .dockerignore for backend image builds (context: repository root)
+.git/
+frontend/
+docs/
+
+# Virtual environments and secrets
+venv/
+.venv/
+env/
+backend/venv/
+backend/.venv/
+backend/.env
+.env
+.env.*
+
+# Runtime / large data (mounted at runtime via ./backend/data:/app/data)
+backend/data/
+backend/tests/
+
+# Caches and logs
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+logs/
