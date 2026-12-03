@@ -9,20 +9,31 @@ import logging
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Any, List, Optional
 
 logger = logging.getLogger(__name__)
 
 CUSTOMER_VOICE_CATEGORIES = {"review_platform", "community_forum", "social_platform"}
 
 ASPECT_KEYWORDS = {
-    "product_quality": ["food", "quality", "fresh", "stale", "taste", "flavor", "menu", "item", "dish", "product"],
-    "service": ["staff", "service", "waiter", "team", "help", "helpful", "rude", "friendly", "attentive"],
-    "pricing_value": ["price", "cost", "expensive", "cheap", "affordable", "value", "worth", "money", "₹", "$"],
+    "product_quality": ["food", "quality", "fresh", "stale", "taste", "flavor", "menu", "item", "dish", "product", "precision", "finish", "tolerance", "material", "casting", "tooling"],
+    "service": ["staff", "service", "waiter", "team", "help", "helpful", "rude", "friendly", "attentive", "support", "response", "communication", "engineer"],
+    "pricing_value": ["price", "cost", "expensive", "cheap", "affordable", "value", "worth", "money", "quote", "pricing", "₹", "$"],
     "ambience": ["ambiance", "atmosphere", "vibe", "noise", "music", "decor", "clean", "dirty", "cozy", "comfortable"],
-    "convenience": ["location", "parking", "access", "delivery", "online", "order", "easy", "convenient"],
-    "wait_time": ["wait", "waiting", "slow", "quick", "fast", "time", "queue", "line"],
+    "convenience": ["location", "parking", "access", "delivery", "online", "order", "easy", "convenient", "website", "enquiry", "inquiry"],
+    "wait_time": ["wait", "waiting", "slow", "quick", "fast", "time", "queue", "line", "turnaround", "lead time", "delay"],
 }
+
+RETAIL_NOISE_PATTERNS = (
+    "shopping experience",
+    "top-brand outlets",
+    "top brand outlets",
+    "food court",
+    "mall ",
+    "dine in",
+    "waiter",
+    "delicious food",
+)
 
 
 @dataclass
@@ -48,7 +59,7 @@ class CustomerIntelligenceService:
 
     MIN_EVIDENCE_FOR_CONFIDENCE = 5
 
-    def analyze(self, run_id: str, evidence_list: List[dict]) -> CustomerIntelligence:
+    def analyze(self, run_id: str, evidence_list: List[dict], dna: Optional[Any] = None) -> CustomerIntelligence:
         result = CustomerIntelligence(run_id=run_id)
 
         # ── Filter to customer-voice evidence only ─────────────────────────────
@@ -57,6 +68,7 @@ class CustomerIntelligenceService:
             if e.get("source_category") in CUSTOMER_VOICE_CATEGORIES
             and e.get("validation_status") in ("valid", "uncertain")
             and not e.get("is_duplicate", False)
+            and self._is_relevant_to_business(e.get("claim", ""), dna)
         ]
 
         result.evidence_count = len(customer_evidence)
@@ -97,6 +109,23 @@ class CustomerIntelligenceService:
         logger.info("CustomerIntelligence: %d evidence items → confidence=%s",
                     result.evidence_count, result.confidence_label)
         return result
+
+    def _is_relevant_to_business(self, claim: str, dna: Optional[Any]) -> bool:
+        """Filter obvious consumer-retail/mall noise when analyzing non-retail/B2B businesses."""
+        if not dna or not claim:
+            return True
+        biz_context = f"{getattr(dna, 'industry', '')} {getattr(dna, 'products_services', '')}".lower()
+        is_consumer_retail = any(
+            kw in biz_context
+            for kw in ("cafe", "coffee", "restaurant", "bakery", "food", "retail", "mall", "fashion", "boutique", "salon", "spa", "hotel")
+        )
+        if is_consumer_retail:
+            return True
+        claim_lower = claim.lower()
+        biz_name = getattr(dna, "name", "").lower()
+        if biz_name and biz_name in claim_lower:
+            return True
+        return not any(noise in claim_lower for noise in RETAIL_NOISE_PATTERNS)
 
     def _summarize_claims(self, evidence_list: List[dict]) -> List[str]:
         """Return deduplicated short summaries of claims."""

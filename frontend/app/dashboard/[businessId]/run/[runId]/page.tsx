@@ -377,7 +377,7 @@ function OverviewTab({ run, progress, isRunning, isFailed, isComplete, runSummar
             </div>
           </div>
           <h2 className="text-white font-semibold text-base mb-1">Analysing your market…</h2>
-          <p className="text-slate-500 text-sm mb-8">This typically takes 2\u20133 minutes. Results are saved automatically.</p>
+          <p className="text-slate-500 text-sm mb-8">This typically takes 2–3 minutes. Results are saved automatically.</p>
           <div className="space-y-3 text-left">
             {PROGRESS_GROUPS.map((group) => {
               const gs = stages.filter(s => group.stageKeys.includes(s.stage_name));

@@ -64,6 +64,11 @@ class OpportunityEngine:
         if opp:
             opportunities.append(opp)
 
+        # ── Rule 4: Industry demand & digital growth opportunity ───────────────────────
+        opp = self._detect_market_trend_opportunity(run_id, dna, evidence_list)
+        if opp:
+            opportunities.append(opp)
+
         logger.info("OpportunityEngine: %d opportunities for run %s", len(opportunities), run_id)
         return opportunities
 
@@ -225,4 +230,41 @@ class OpportunityEngine:
                 f"Monitor what {competitor_names[0] if competitor_names else 'competitors'} promote",
             ],
             supporting_evidence_ids=[e.get("id", "") for e in pos_evidence[:6]],
+        )
+
+    def _detect_market_trend_opportunity(
+        self,
+        run_id: str,
+        dna: BusinessDNA,
+        evidence_list: List[dict],
+    ) -> Optional[MarketOpportunity]:
+        """Detect growth opportunities from market trend and competitor evidence."""
+        trend_evidence = [
+            e for e in evidence_list
+            if e.get("evidence_category") in ("market_trend", "competitor")
+            and not e.get("is_duplicate", False)
+            and e.get("validation_status") in ("valid", "uncertain")
+        ]
+        if len(trend_evidence) < self.MIN_EVIDENCE_STRENGTH:
+            return None
+
+        top_offering = dna.products_services.split(",")[0].strip()
+        return MarketOpportunity(
+            opportunity_id=str(uuid.uuid4()),
+            run_id=run_id,
+            title=f"Capture More Enquiries for {top_offering or dna.industry}",
+            category="channels",
+            explanation=(
+                f"Active market demand and competitor listings exist around {dna.industry} in your region. "
+                f"Making it easy for {dna.target_customer} to find {dna.name} and request a quote or enquiry online "
+                f"supports your goal to {dna.primary_goal.lower()}."
+            ),
+            detection_reason=f"Found {len(trend_evidence)} market trend and competitor signals in your sector.",
+            confidence_label="medium" if len(trend_evidence) >= 5 else "low",
+            limitations="Based on public web pages and directories; actual enquiry conversion depends on follow-up and pricing.",
+            suggested_actions=[
+                f"Highlight {top_offering or dna.products_services[:60]} clearly on your website and business listings",
+                "Add a simple quote/enquiry form with clear response times",
+            ],
+            supporting_evidence_ids=[e.get("id", "") for e in trend_evidence[:6]],
         )

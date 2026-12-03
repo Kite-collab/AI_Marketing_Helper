@@ -87,3 +87,18 @@ class TestQueryGenerator:
         q1 = {q.query for q in generator.generate(dna1)}
         q2 = {q.query for q in generator.generate(dna2)}
         assert q1 != q2, "Different businesses should produce different queries"
+
+    def test_b2b_long_location_uses_short_location_and_offerings(self, generator):
+        dna = BusinessDNA(
+            name="Savitri Automation",
+            industry="Manufacturing / Industrial Automation",
+            location="MIDC Pimpri, Pimpri-Chinchwad, Pune, Maharashtra, India",
+            target_customer="Automobile manufacturers",
+            products_services="Precision die design, aluminium pressure die casting dies, machining",
+            primary_goal="Increase B2B customer acquisition and industrial enquiries",
+        )
+        queries = generator.generate(dna)
+        joined = " ".join(q.query.lower() for q in queries)
+        assert "precision die design" in joined
+        assert "pune" in joined
+        assert "midc pimpri, pimpri-chinchwad, pune, maharashtra, india" not in joined

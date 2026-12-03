@@ -123,6 +123,63 @@ class TestStrategyEngine:
             assert rec.category in {"positioning", "targeting", "differentiation",
                                      "pricing", "customer_experience", "channels"}
 
+    def test_b2b_market_trends_generate_channels_and_targeting(self, engine):
+        b2b_dna = BusinessDNA(
+            name="Savitri Automation",
+            industry="Manufacturing / Industrial Automation",
+            location="Pune, Maharashtra, India",
+            target_customer="Automobile manufacturers, engineering firms",
+            products_services="Precision die design, aluminium pressure die casting dies",
+            primary_goal="Increase B2B customer acquisition and enquiries",
+        )
+        evidence = [
+            _make_evidence("market_trend", "valid", source_cat="news", ev_id=f"m{i}")
+            for i in range(3)
+        ]
+        recs = engine.generate_recommendations(
+            "run_b2b", b2b_dna,
+            customer_intelligence={"what_customers_dislike": [], "aspect_sentiments": [],
+                                   "what_customers_like": []},
+            competitors=[],
+            evidence_list=evidence,
+            opportunities=[],
+            rag_contexts={},
+        )
+        categories = {r.category for r in recs}
+        assert "channels" in categories
+        assert "targeting" in categories
+
+    def test_customer_intelligence_filters_retail_noise_for_b2b(self):
+        from app.services.evidence.customer_intelligence import CustomerIntelligenceService
+        b2b_dna = BusinessDNA(
+            name="Savitri Automation",
+            industry="Manufacturing / Industrial Automation",
+            location="Pune, India",
+            target_customer="Automobile manufacturers",
+            products_services="Precision die design, die casting dies",
+            primary_goal="Generate B2B enquiries",
+        )
+        ci = CustomerIntelligenceService().analyze("run_noise", [
+            {
+                "id": "n1",
+                "claim": "Best shopping experience with top-brand outlets in Pimpri-Chinchwad.",
+                "evidence_category": "customer_preference",
+                "source_category": "review_platform",
+                "validation_status": "valid",
+                "is_duplicate": False,
+            },
+            {
+                "id": "n2",
+                "claim": "Savitri Automation delivers consistent precision tooling quality.",
+                "evidence_category": "customer_preference",
+                "source_category": "review_platform",
+                "validation_status": "valid",
+                "is_duplicate": False,
+            },
+        ], dna=b2b_dna)
+        assert len(ci.what_customers_like) == 1
+        assert "Savitri Automation" in ci.what_customers_like[0]
+
 
 class TestStrategyValidator:
 

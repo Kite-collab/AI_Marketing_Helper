@@ -45,74 +45,110 @@ class QueryGenerator:
         "local_market",
     ]
 
+    def _short_location(self, location: str) -> str:
+        """Keep a concise city/region for broader search queries while preserving city name."""
+        parts = [p.strip() for p in location.split(",") if p.strip()]
+        if len(parts) <= 2:
+            return location
+        # Prefer the last 2-3 parts before country if available (e.g. "Pune, Maharashtra")
+        if len(parts) >= 3 and parts[-1].lower() in {"india", "usa", "uk", "canada", "australia"}:
+            return ", ".join(parts[-3:-1])
+        return ", ".join(parts[:2])
+
+    def _clean_industry(self, industry: str) -> str:
+        """Normalize slash-separated industry labels for cleaner web searches."""
+        return " ".join(part.strip() for part in industry.replace("/", " ").split() if part.strip())
+
+    def _top_offerings(self, products_services: str) -> str:
+        """Extract up to the first two comma-separated offerings for targeted search."""
+        items = [p.strip() for p in products_services.split(",") if p.strip()]
+        return " ".join(items[:2])
+
     def generate(self, dna: BusinessDNA) -> List[ResearchQuery]:
         """Return a deduplicated list of ResearchQuery objects."""
         raw: List[tuple[str, str, str]] = []  # (query, category, purpose)
 
         name = dna.name.strip()
-        industry = dna.industry.strip()
+        industry = self._clean_industry(dna.industry.strip())
         location = dna.location.strip()
+        short_loc = self._short_location(location)
         target = dna.target_customer.strip()
         products = dna.products_services.strip()
+        top_products = self._top_offerings(products)
         goal = dna.primary_goal.strip()
+        is_b2b = any(
+            kw in f"{industry} {target} {goal}".lower()
+            for kw in ("b2b", "manufactur", "industrial", "engineering", "enterprise", "supplier", "wholesale")
+        )
 
         # ── Business identity ─────────────────────────────────────────────────
-        raw.append((f'"{name}" {location}', "business_identity",
+        raw.append((f'"{name}" {short_loc}', "business_identity",
                     "Verify business exists and find official information"))
-        raw.append((f'"{name}" reviews {location}', "customer_reviews",
-                    "Find customer reviews of the specific business"))
+        raw.append((f'"{name}" {top_products} {short_loc}', "business_identity",
+                    "Find official offerings and directory listings for the business"))
         if dna.website_url:
             raw.append((f'site:{dna.website_url} OR "{name}" official', "business_identity",
                         "Check official website content"))
 
         # ── Customer voice ────────────────────────────────────────────────────
-        raw.append((f'"{name}" customer feedback {location}', "customer_reviews",
+        raw.append((f'"{name}" reviews {short_loc}', "customer_reviews",
+                    "Find customer reviews of the specific business"))
+        raw.append((f'"{name}" customer feedback {short_loc}', "customer_reviews",
                     "Find direct customer feedback"))
-        raw.append((f'"{name}" complaints problems {location}', "customer_reviews",
-                    "Find customer complaints"))
-        raw.append((f'best {industry} {location} reviews', "customer_reviews",
-                    "Find top-rated businesses in the same category"))
+        if not is_b2b:
+            raw.append((f'"{name}" complaints problems {short_loc}', "customer_reviews",
+                        "Find customer complaints"))
+            raw.append((f'best {industry} {short_loc} reviews', "customer_reviews",
+                        "Find top-rated businesses in the same category"))
+        else:
+            raw.append((f'{top_products} buyer requirements reviews {short_loc}', "customer_reviews",
+                        "Find B2B buyer expectations and vendor feedback"))
 
         # ── Competitor discovery ───────────────────────────────────────────────
-        raw.append((f'best {industry} in {location}', "competitor_discovery",
-                    "Discover leading competitors by industry/location"))
-        raw.append((f'top {industry} {location} ranking', "competitor_discovery",
-                    "Find ranked competitors"))
-        raw.append((f'popular {industry} near {location}', "competitor_discovery",
-                    "Discover nearby competitors"))
+        if is_b2b and top_products:
+            raw.append((f'top {top_products} manufacturers suppliers {short_loc}', "competitor_discovery",
+                        "Discover B2B competitors offering similar products"))
+            raw.append((f'{industry} companies in {short_loc}', "competitor_discovery",
+                        "Find competing companies in the same sector and region"))
+        else:
+            raw.append((f'best {industry} in {short_loc}', "competitor_discovery",
+                        "Discover leading competitors by industry/location"))
+            raw.append((f'top {industry} {short_loc} ranking', "competitor_discovery",
+                        "Find ranked competitors"))
+            raw.append((f'popular {industry} near {short_loc}', "competitor_discovery",
+                        "Discover nearby competitors"))
         if dna.known_competitors:
             for comp in dna.known_competitors.split(",")[:3]:
                 comp = comp.strip()
                 if comp:
-                    raw.append((f'"{comp}" {location} reviews', "competitor_discovery",
+                    raw.append((f'"{comp}" {short_loc} reviews', "competitor_discovery",
                                 f"Research known competitor: {comp}"))
 
         # ── Pricing ───────────────────────────────────────────────────────────
-        raw.append((f'{industry} {location} prices cost', "pricing",
+        raw.append((f'{top_products or industry} {short_loc} pricing cost', "pricing",
                     "Find pricing benchmarks in the market"))
-        raw.append((f'{industry} pricing {location} affordable expensive', "pricing",
-                    "Understand price perception in the market"))
 
         # ── Target customer ───────────────────────────────────────────────────
-        raw.append((f'{target} {industry} preferences {location}', "target_customer",
-                    "Understand target customer preferences"))
-        raw.append((f'what {target} look for in {industry}', "target_customer",
-                    "Understand target customer decision criteria"))
+        raw.append((f'how {target} choose {top_products or industry} suppliers', "target_customer",
+                    "Understand target customer buying criteria"))
+        raw.append((f'{target} {industry} pain points {short_loc}', "target_customer",
+                    "Understand customer challenges and expectations"))
 
         # ── Market trends ──────────────────────────────────────────────────────
-        raw.append((f'{industry} trends {location} 2024 2025', "market_trends",
+        loc_parts = [p.strip() for p in location.split(",") if p.strip()]
+        market_region = loc_parts[-1] if len(loc_parts) >= 3 else short_loc
+        raw.append((f'{top_products or industry} market demand trends {market_region}', "market_trends",
                     "Identify current market trends"))
-        raw.append((f'{industry} market opportunities {location}', "market_trends",
+        raw.append((f'{industry} growth opportunities {short_loc}', "market_trends",
                     "Identify market opportunities"))
-        raw.append((f'growing {industry} business {location}', "market_trends",
-                    "Understand growth dynamics"))
 
         # ── Goal-specific ──────────────────────────────────────────────────────
-        if "online" in goal.lower() or "digital" in goal.lower():
-            raw.append((f'{industry} online presence {location} social media', "market_trends",
-                        "Research digital presence in the industry"))
-        if "loyal" in goal.lower() or "retention" in goal.lower():
-            raw.append((f'{industry} customer loyalty programs {location}', "target_customer",
+        goal_lower = goal.lower()
+        if any(kw in goal_lower for kw in ("online", "digital", "enquir", "lead", "acquisition")):
+            raw.append((f'how {industry} companies generate B2B leads online marketing', "market_trends",
+                        "Research effective lead-generation channels for this sector"))
+        if "loyal" in goal_lower or "retention" in goal_lower:
+            raw.append((f'{industry} customer loyalty retention strategies {short_loc}', "target_customer",
                         "Research loyalty strategies"))
 
         # ── Deduplicate by normalized text ────────────────────────────────────

@@ -123,13 +123,24 @@ class SourceRanker:
         # ── Business relevance ────────────────────────────────────────────────
         name_lower = dna.name.lower()
         location_lower = dna.location.lower()
-        combined = (title + " " + snippet).lower()
+        combined = (title + " " + snippet + " " + url).lower()
+
+        domain_tokens = self._extract_keywords(f"{dna.industry} {dna.products_services}")
+        location_tokens = self._extract_keywords(location_lower)
+
+        has_name = name_lower in combined
+        domain_hits = sum(1 for tok in domain_tokens if tok in combined)
+        loc_hit = location_lower in combined or any(tok in combined for tok in location_tokens)
+
         br = 0.0
-        if name_lower in combined:
-            br += 0.6
-        if location_lower in combined:
+        if has_name:
+            br += 0.5
+        if domain_tokens:
+            br += min(0.4, 0.4 * (domain_hits / min(len(domain_tokens), 4)))
+        elif dna.industry.lower() in combined:
             br += 0.3
-        if dna.industry.lower() in combined:
+        # Only award location relevance if the source also mentions the business or domain
+        if loc_hit and (has_name or domain_hits > 0):
             br += 0.1
         br = min(br, 1.0)
 
@@ -179,6 +190,15 @@ class SourceRanker:
             final_score=final,
             score_breakdown=breakdown,
         )
+
+    def _extract_keywords(self, text: str) -> list[str]:
+        """Extract meaningful lowercase tokens for relevance matching."""
+        stopwords = {"and", "the", "for", "with", "from", "near", "best", "top", "india"}
+        tokens = [
+            tok.strip(".,;:()[]{}\"'").lower()
+            for tok in text.replace("/", " ").replace(",", " ").split()
+        ]
+        return list(dict.fromkeys(t for t in tokens if len(t) >= 3 and t not in stopwords))
 
     def _extract_domain(self, url: str) -> str:
         try:

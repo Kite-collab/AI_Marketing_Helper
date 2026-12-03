@@ -76,7 +76,17 @@ class StrategyEngine:
         if rec:
             recommendations.append(rec)
 
-        # ── Rule 5: Opportunity-driven recommendation ──────────────────────────
+        # ── Rule 5: Digital Channels & Lead Generation ────────────────────────
+        rec = self._rule_channels(run_id, dna, evidence_list)
+        if rec:
+            recommendations.append(rec)
+
+        # ── Rule 6: Target Audience Messaging ─────────────────────────────────
+        rec = self._rule_targeting(run_id, dna, competitors, evidence_list)
+        if rec:
+            recommendations.append(rec)
+
+        # ── Rule 7: Opportunity-driven recommendation ─────────────────────────
         for opp in opportunities[:2]:
             rec = self._rule_from_opportunity(run_id, dna, opp, evidence_list)
             if rec:
@@ -131,23 +141,23 @@ class StrategyEngine:
             recommendation_id=str(uuid.uuid4()),
             run_id=run_id,
             category="customer_experience",
-            title="Address Key Customer Pain Points",
+            title="Fix the Main Issues Customers Mention",
             action=(
-                f"Investigate and address the issues most frequently raised by customers: "
+                f"Focus first on fixing the problems customers talk about most: "
                 f"{', '.join(aspect_labels) if aspect_labels else 'service and product quality'}. "
                 f"Start with: {complaint_sample[:100]}"
             ),
             rationale=(
-                f"Analysis of {len(neg_evidence_ids)} customer complaints shows recurring concerns "
-                f"about {', '.join(aspect_labels) if aspect_labels else 'service quality'}. "
-                "Resolving documented pain points is directly correlated with retention."
+                f"Customers repeatedly raised concerns about "
+                f"{', '.join(aspect_labels) if aspect_labels else 'service quality'}. "
+                "Fixing these builds trust and keeps buyers coming back."
             ),
-            goal_alignment=f"Addresses '{dna.primary_goal}' by reducing friction in customer experience.",
+            goal_alignment=f"Supports your goal ({dna.primary_goal}) by giving buyers a smoother experience.",
             supporting_evidence_ids=neg_evidence_ids[:8],
-            assumptions="Assumes customer reviews represent the broader customer base.",
+            assumptions="Assumes online feedback reflects what most of your buyers care about.",
             limitations=(
-                "Based on online reviews which may over-represent extreme experiences. "
-                "Direct customer interviews would provide stronger evidence."
+                "Public online reviews tend to highlight strong experiences only; "
+                "asking recent customers directly will confirm what matters most."
             ),
             confidence_label="medium" if len(neg_evidence_ids) >= 5 else "low",
         )
@@ -180,21 +190,20 @@ class StrategyEngine:
             recommendation_id=str(uuid.uuid4()),
             run_id=run_id,
             category="differentiation",
-            title="Amplify Documented Competitive Strengths",
+            title="Show Why Buyers Should Choose You Over Competitors",
             action=(
-                f"Build your market positioning around what customers already value most: "
-                f"{strengths[0][:100] if strengths else 'your unique offerings'}. "
-                f"Differentiate clearly from {', '.join(competitor_names)}."
+                f"Put what customers already praise front and center: "
+                f"{strengths[0][:100] if strengths else 'your core work'}. "
+                f"Make it clear how {dna.name} stands apart from {', '.join(competitor_names)}."
             ),
             rationale=(
-                f"Found {len(confirmed_competitors)} confirmed competitors in your market. "
-                f"Customer evidence shows {len(pos_evidence)} positive observations about your business. "
-                "Amplifying genuine strengths is more defensible than generic claims."
+                f"With active competitors like {', '.join(competitor_names)} in your market, "
+                "highlighting real strengths that customers already value gives buyers a clear reason to contact you."
             ),
-            goal_alignment=f"Supports '{dna.primary_goal}' through clearer market differentiation.",
+            goal_alignment=f"Supports your goal ({dna.primary_goal}) by making your strengths easy to compare.",
             supporting_evidence_ids=[e.get("id", "") for e in pos_evidence[:8]],
-            assumptions="Assumes identified competitors are current and active.",
-            limitations="Competitor profiles are based on publicly available information only.",
+            assumptions="Assumes identified competitors are active in the same buyer segment.",
+            limitations="Competitor notes come from publicly available pages only.",
             confidence_label="medium",
         )
 
@@ -278,22 +287,109 @@ class StrategyEngine:
             recommendation_id=str(uuid.uuid4()),
             run_id=run_id,
             category="positioning",
-            title="Clarify Market Positioning Based on Customer Evidence",
+            title="Make Your Main Strengths Clear Everywhere",
             action=(
-                f"Define a clear positioning statement that emphasizes what customers consistently value: "
-                f"{strengths[0][:120] if strengths else 'your core strengths'}. "
-                "Communicate this across all customer touchpoints."
+                f"Use clear, simple language on your website, listings, and brochures that highlights "
+                f"{dna.products_services[:100]} and what customers value: {strengths[0][:100]}."
             ),
             rationale=(
-                f"Evidence shows customers recognize specific strengths. "
-                f"Positioning should reflect what customers actually experience, not only internal claims. "
-                f"Supported by {len(valid_evidence)} validated evidence items."
+                "Buyers quickly compare multiple businesses online. "
+                "Explaining exactly what you do best in plain words helps the right customers choose you faster."
             ),
-            goal_alignment=f"Clear positioning directly supports '{dna.primary_goal}'.",
+            goal_alignment=f"Directly supports your goal ({dna.primary_goal}).",
             supporting_evidence_ids=[e.get("id", "") for e in valid_evidence[:6]],
-            assumptions="Assumes online evidence is representative of the broader customer perception.",
-            limitations="Positioning analysis relies on publicly available information only.",
+            assumptions="Assumes public information reflects how buyers currently see your business.",
+            limitations="Based on publicly available web pages only.",
             confidence_label="low" if len(valid_evidence) < 6 else "medium",
+        )
+
+    def _rule_channels(
+        self,
+        run_id: str,
+        dna: BusinessDNA,
+        evidence_list: List[dict],
+    ) -> Optional[Recommendation]:
+        """Generate practical online/lead-gen channel advice when market or business evidence supports it."""
+        relevant_evidence = [
+            e for e in evidence_list
+            if e.get("evidence_category") in ("market_trend", "competitor", "customer_preference")
+            and not e.get("is_duplicate", False)
+            and e.get("validation_status") in ("valid", "uncertain")
+        ]
+        if len(relevant_evidence) < settings.min_evidence_for_recommendation:
+            return None
+
+        top_offering = dna.products_services.split(",")[0].strip()
+        is_b2b = any(
+            kw in f"{dna.industry} {dna.target_customer} {dna.primary_goal}".lower()
+            for kw in ("b2b", "manufactur", "industrial", "engineering", "enquir", "supplier")
+        )
+        if is_b2b:
+            action = (
+                f"Update your website, Google Business profile, and B2B directories (such as IndiaMART/TradeIndia or LinkedIn) "
+                f"with clear details on {top_offering or dna.products_services[:80]}, photos of real work, and a fast Request-a-Quote form."
+            )
+            title = "Make It Easy for Industrial Buyers to Find & Contact You"
+        else:
+            action = (
+                f"Keep your Google Business profile, website, and social pages up to date with clear photos and details of "
+                f"{top_offering or dna.products_services[:80]} plus a direct contact or booking link."
+            )
+            title = "Strengthen Your Online Presence Where Buyers Search"
+
+        return Recommendation(
+            recommendation_id=str(uuid.uuid4()),
+            run_id=run_id,
+            category="channels",
+            title=title,
+            action=action,
+            rationale=(
+                f"Market research shows buyers actively search online and compare suppliers for {dna.industry}. "
+                "Clear product pages and an easy enquiry option turn searches into real leads."
+            ),
+            goal_alignment=f"Directly supports your goal ({dna.primary_goal}).",
+            supporting_evidence_ids=[e.get("id", "") for e in relevant_evidence[:6]],
+            assumptions="Assumes your target buyers check search results or directories before reaching out.",
+            limitations="Based on public industry listings; lead quality improves as you add real project examples.",
+            confidence_label="medium" if len(relevant_evidence) >= 5 else "low",
+        )
+
+    def _rule_targeting(
+        self,
+        run_id: str,
+        dna: BusinessDNA,
+        competitors: List[dict],
+        evidence_list: List[dict],
+    ) -> Optional[Recommendation]:
+        """Generate target-buyer outreach advice when sector/competitor evidence exists."""
+        sector_evidence = [
+            e for e in evidence_list
+            if e.get("evidence_category") in ("market_trend", "competitor")
+            and not e.get("is_duplicate", False)
+            and e.get("validation_status") in ("valid", "uncertain")
+        ]
+        if len(sector_evidence) < settings.min_evidence_for_recommendation:
+            return None
+
+        target_short = dna.target_customer.split(",")[0].strip()
+        return Recommendation(
+            recommendation_id=str(uuid.uuid4()),
+            run_id=run_id,
+            category="targeting",
+            title=f"Focus Outreach Directly on {target_short.title()}",
+            action=(
+                f"Build a short capability sheet or landing page tailored specifically for {dna.target_customer[:100]}, "
+                f"showing how {dna.name} delivers {dna.products_services[:90]} reliably and on time."
+            ),
+            rationale=(
+                f"In {dna.industry}, buyers look for proven experience in their exact application before sending an enquiry. "
+                "Speaking directly to their needs makes outreach much more effective than generic messaging."
+            ),
+            goal_alignment=f"Helps reach the right buyers for '{dna.primary_goal}'.",
+            supporting_evidence_ids=[e.get("id", "") for e in sector_evidence[:6]],
+            assumptions="Assumes your priority buyer segment has distinct technical or quality requirements.",
+            limitations="Effectiveness should be tracked by counting qualified enquiries from your target buyer group.",
+            confidence_label="low" if len(competitors) == 0 else "medium",
         )
 
     def _rule_from_opportunity(
@@ -315,15 +411,15 @@ class StrategyEngine:
             recommendation_id=str(uuid.uuid4()),
             run_id=run_id,
             category=opportunity.get("category", "differentiation"),
-            title=f"Act on Opportunity: {opportunity.get('title', 'Market Gap')}",
+            title=opportunity.get("title", "Market Opportunity"),
             action=(
-                f"Investigate and act on the following opportunity: {opportunity.get('explanation', '')}. "
-                f"Suggested next steps: {'; '.join(opportunity.get('suggested_actions', [])[:2])}"
+                f"{opportunity.get('explanation', '')} "
+                f"Next steps: {'; '.join(opportunity.get('suggested_actions', [])[:2])}"
             ),
-            rationale=opportunity.get("detection_reason", "Supported by market evidence."),
+            rationale=opportunity.get("detection_reason", "Supported by market research."),
             goal_alignment=f"Supports '{dna.primary_goal}'.",
             supporting_evidence_ids=opp_evidence_ids[:6],
-            assumptions="Opportunity is based on available public evidence only.",
-            limitations=opportunity.get("limitations", "Evidence may be incomplete."),
+            assumptions="Based on publicly available web research only.",
+            limitations=opportunity.get("limitations", "Public data may be incomplete."),
             confidence_label=opportunity.get("confidence_label", "low"),
         )

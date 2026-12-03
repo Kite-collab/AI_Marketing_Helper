@@ -278,7 +278,7 @@ class AnalysisPipeline:
         # ── Phase 8: Customer Intelligence ────────────────────────────────────
         self.run_manager.start_stage(run_id, "customer_intelligence")
         ci_service = CustomerIntelligenceService()
-        ci = ci_service.analyze(run_id, all_evidence)
+        ci = ci_service.analyze(run_id, all_evidence, dna=dna)
         ci_dict = vars(ci)
         self.run_manager.save_artifact(run_id, "customer_intelligence.json", ci_dict)
         self.run_manager.complete_stage(run_id, "customer_intelligence",
@@ -322,7 +322,7 @@ class AnalysisPipeline:
         self.run_manager.start_stage(run_id, "rag_retrieval")
         rag_service = MarketingRAGService()
         rag_contexts = {}
-        strategy_categories = ["positioning", "differentiation", "pricing", "customer_experience"]
+        strategy_categories = ["positioning", "differentiation", "pricing", "customer_experience", "channels", "targeting"]
         for cat in strategy_categories:
             ctx = rag_service.retrieve_for_strategy(cat)
             rag_contexts[cat] = ctx
@@ -372,7 +372,7 @@ class AnalysisPipeline:
                     e.get("claim", "") for e in all_evidence
                     if e.get("id") in rec.supporting_evidence_ids
                 ]
-                rec.groq_explanation = explainer.explain_recommendation(rec, ev_samples)
+                rec.groq_explanation = explainer.explain_recommendation(rec, ev_samples, dna=dna)
 
         if not settings.groq_available:
             self.run_manager.skip_stage(run_id, "groq_explanation",
