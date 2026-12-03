@@ -109,3 +109,53 @@ class TestCompetitorDiscoverIntegration:
         ]
         result = service.discover("run1", dna, sources, [])
         assert result == [], "Non-competitor query sources should not yield competitors"
+
+    def test_rejects_address_and_landmark_noise(self, service):
+        for noise in [
+            "Maharashtra Ordered",
+            "Konark Industrial Estate",
+            "Shop No",
+            "Kashmiri Sounf Rd",
+            "Rosary School",
+            "India Save",
+            "Nirvana Commercial",
+            "Upsouth Viman Nagar",
+        ]:
+            assert not service._is_valid_candidate(noise), f"Should reject {noise!r}"
+
+    def test_single_source_mention_not_confirmed_and_source_id_tracked(self, service, dna):
+        sources = [
+            {
+                "source_id": "src-1",
+                "query_category": "competitor_discovery",
+                "fetched_content": "People in Pune, Maharashtra love Third Wave Coffee.",
+                "snippet": "Third Wave Coffee",
+                "url": "https://example.com/1",
+            },
+        ]
+        result = service.discover("run1", dna, sources, [])
+        assert len(result) == 1
+        assert result[0].canonical_name == "Third Wave Coffee"
+        assert result[0].evidence_references == ["src-1"]
+        assert result[0].confirmation_status == "plausible"
+
+    def test_multi_source_cafe_is_confirmed(self, service, dna):
+        sources = [
+            {
+                "source_id": "src-1",
+                "query_category": "competitor_discovery",
+                "fetched_content": "1. Third Wave Coffee Roasters - great pour-over in Pune, Maharashtra.",
+                "snippet": "",
+                "url": "https://example.com/1",
+            },
+            {
+                "source_id": "src-2",
+                "query_category": "competitor_discovery",
+                "fetched_content": "Third Wave Coffee Roasters is popular in Pune, Maharashtra.",
+                "snippet": "",
+                "url": "https://example.com/2",
+            },
+        ]
+        result = service.discover("run1", dna, sources, [])
+        confirmed = [c for c in result if c.confirmation_status == "confirmed"]
+        assert any("Third Wave Coffee Roasters" in c.canonical_name for c in confirmed)
