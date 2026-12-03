@@ -72,3 +72,14 @@ class TestSourceClassification:
     def test_invalid_url_returns_other(self, classifier):
         r = classifier.classify("not-a-url")
         assert r.source_category in ("other", "blog_editorial")
+
+    def test_indian_and_b2b_review_domains_classified(self, classifier):
+        assert classifier.classify("https://www.google.co.in/maps/place/foo").source_category == "review_platform"
+        assert classifier.classify("https://www.indiamart.com/proddetail/foo").source_category == "review_platform"
+        assert classifier.classify("https://www.mouthshut.com/product-reviews/foo").source_category == "review_platform"
+
+    def test_review_path_or_title_classified_as_review_platform(self, classifier):
+        r1 = classifier.classify("https://localdirectory.example/pune/cafe-aroma/reviews")
+        r2 = classifier.classify("https://localdirectory.example/place/123", title="Cafe Aroma Customer Reviews & Ratings")
+        assert r1.source_category == "review_platform"
+        assert r2.source_category == "review_platform"

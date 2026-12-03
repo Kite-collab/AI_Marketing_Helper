@@ -93,6 +93,8 @@ class QueryGenerator:
         # ── Customer voice ────────────────────────────────────────────────────
         raw.append((f'"{name}" reviews {short_loc}', "customer_reviews",
                     "Find customer reviews of the specific business"))
+        raw.append((f'{name} {short_loc} reviews', "customer_reviews",
+                    "Find customer reviews even if online name differs slightly"))
         raw.append((f'"{name}" customer feedback {short_loc}', "customer_reviews",
                     "Find direct customer feedback"))
         if not is_b2b:

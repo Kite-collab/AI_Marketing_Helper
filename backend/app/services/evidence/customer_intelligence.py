@@ -77,15 +77,16 @@ class CustomerIntelligenceService:
             result.confidence_label = "insufficient"
             return result
 
-        # ── Separate positive and negative ─────────────────────────────────────
+        # ── Separate positive and negative (include mixed customer_experience items too) ──
         positive = [e for e in customer_evidence if e.get("evidence_category") == "customer_preference"]
         negative = [e for e in customer_evidence if e.get("evidence_category") == "customer_complaint"]
+        mixed = [e for e in customer_evidence if e.get("evidence_category") == "customer_experience"]
 
         # ── Extract top mentions from claims ───────────────────────────────────
         all_claims = [e.get("claim", "") for e in customer_evidence]
 
-        result.what_customers_like = self._summarize_claims(positive)[:6]
-        result.what_customers_dislike = self._summarize_claims(negative)[:6]
+        result.what_customers_like = self._summarize_claims(positive or mixed)[:6]
+        result.what_customers_dislike = self._summarize_claims(negative or mixed)[:6]
         result.frequently_mentioned = self._extract_frequent_aspects(all_claims)[:6]
         result.recurring_complaints = self._extract_recurring_complaints(negative)[:4]
         result.customer_priorities = self._infer_priorities(customer_evidence)[:5]
@@ -182,6 +183,9 @@ class CustomerIntelligenceService:
                     if cat == "customer_preference":
                         aspect_data[aspect]["positive"] += 1
                     elif cat == "customer_complaint":
+                        aspect_data[aspect]["negative"] += 1
+                    elif cat == "customer_experience":
+                        aspect_data[aspect]["positive"] += 1
                         aspect_data[aspect]["negative"] += 1
                     aspect_data[aspect]["evidence_ids"].append(ev_id)
 

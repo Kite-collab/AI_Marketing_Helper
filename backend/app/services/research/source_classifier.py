@@ -15,11 +15,15 @@ logger = logging.getLogger(__name__)
 # ── Known domain patterns ──────────────────────────────────────────────────────
 
 REVIEW_DOMAINS = {
-    "google.com", "maps.google.com", "yelp.com", "tripadvisor.com",
-    "trustpilot.com", "g2.com", "capterra.com", "getapp.com",
-    "glassdoor.com", "indeed.com", "zomato.com", "swiggy.com",
-    "magicpin.in", "justdial.com", "sulekha.com", "urbanclap.com",
-    "urbanclapmerchant.com", "practo.com",
+    "google.com", "google.co.in", "maps.google.com", "yelp.com",
+    "tripadvisor.com", "tripadvisor.in", "trustpilot.com", "trustradius.com",
+    "g2.com", "capterra.com", "getapp.com", "glassdoor.com", "glassdoor.co.in",
+    "indeed.com", "ambitionbox.com", "mouthshut.com", "zomato.com", "zomato.in",
+    "swiggy.com", "magicpin.in", "justdial.com", "justdial.in", "sulekha.com",
+    "urbanclap.com", "urbanclapmerchant.com", "practo.com", "eazydiner.com",
+    "dineout.co.in", "dineout.in", "indiamart.com", "tradeindia.com",
+    "restaurantguru.com", "wanderlog.com", "foursquare.com", "birdeye.com",
+    "sitejabber.com", "reviews.io", "bbb.org",
 }
 
 MARKETPLACE_DOMAINS = {
@@ -52,6 +56,10 @@ NEWS_PATH_PATTERNS = [
 
 BLOG_PATH_PATTERNS = [
     r"/blog/", r"/post/", r"/posts/", r"/insights/", r"/resources/",
+]
+
+REVIEW_PATH_PATTERNS = [
+    r"/reviews?\b", r"/customer-reviews?\b", r"/ratings?\b",
 ]
 
 
@@ -121,6 +129,11 @@ class SourceClassifier:
             elif any(re.search(p, path) for p in BLOG_PATH_PATTERNS):
                 category = "blog_editorial"
                 signals.append(f"URL path matches blog pattern")
+            elif any(re.search(p, path) for p in REVIEW_PATH_PATTERNS) or (
+                title and re.search(r"\b(reviews?|ratings?|testimonials|customer feedback)\b", title, re.IGNORECASE)
+            ):
+                category = "review_platform"
+                signals.append("URL path or title indicates customer reviews")
             else:
                 category = "other"
                 signals.append("No specific domain or path match; classified as other")

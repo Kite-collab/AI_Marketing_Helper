@@ -160,7 +160,7 @@ class AnalysisPipeline:
                 "url": url,
                 "domain": domain,
                 "title": r.get("title"),
-                "snippet": r.get("content", "")[:500],
+                "snippet": r.get("content", "")[:2000],
                 "source_category": classification.source_category,
                 "classification_rationale": classification.rationale,
                 "query_category": r.get("query_category", ""),

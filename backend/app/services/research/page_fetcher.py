@@ -18,7 +18,17 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 USER_AGENT = (
-    "Mozilla/5.0 (compatible; AIMarketingBot/1.0; +https://localhost/bot)"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+
+BOT_SHELL_MARKERS = (
+    "enable javascript",
+    "checking your browser",
+    "just a moment",
+    "verify you are human",
+    "access denied",
+    "please enable cookies",
 )
 
 MAX_CONTENT_BYTES = 50_000  # ~50KB per page
@@ -62,7 +72,11 @@ class PageFetcher:
                 with httpx.Client(
                     timeout=self._timeout,
                     follow_redirects=True,
-                    headers={"User-Agent": USER_AGENT},
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                        "Accept-Language": "en-US,en;q=0.9",
+                    },
                     max_redirects=5,
                 ) as client:
                     response = client.get(url)
@@ -83,6 +97,17 @@ class PageFetcher:
                         )
 
                     text = self._extract_text(response.text)
+                    if self._is_blocked_or_empty(text) and snippet:
+                        logger.debug("Fetched %r looks JS/bot-blocked; falling back to snippet", url[:80])
+                        return FetchResult(
+                            url=url,
+                            final_url=final_url,
+                            status="snippet_only",
+                            content=snippet,
+                            fetch_timestamp=now,
+                            content_type=content_type,
+                            error="Page content blocked or JS-only; used search snippet",
+                        )
                     logger.debug("Fetched %r → %d chars", url[:80], len(text))
                     return FetchResult(
                         url=url,
@@ -145,6 +170,14 @@ class PageFetcher:
             url=url, final_url=None, status="unavailable",
             content=snippet, fetch_timestamp=now, error="All retries exhausted",
         )
+
+    def _is_blocked_or_empty(self, text: str) -> bool:
+        """Detect thin JS-only or anti-bot challenge pages that lack real content."""
+        stripped = text.strip()
+        if len(stripped) < 150:
+            return True
+        lower = stripped.lower()
+        return len(stripped) < 1500 and any(marker in lower for marker in BOT_SHELL_MARKERS)
 
     def _extract_text(self, html: str) -> str:
         """Extract readable text from HTML using BeautifulSoup."""

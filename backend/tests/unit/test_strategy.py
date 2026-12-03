@@ -180,6 +180,24 @@ class TestStrategyEngine:
         assert len(ci.what_customers_like) == 1
         assert "Savitri Automation" in ci.what_customers_like[0]
 
+    def test_extractor_keeps_priced_reviews_and_short_review_snippets(self):
+        from app.services.evidence.extractor import EvidenceExtractor
+        extractor = EvidenceExtractor()
+        claims = extractor.extract_from_text(
+            "Great coffee for Rs. 200! | Overpriced and slow service.",
+            source_category="review_platform",
+            is_fetched_page=False,
+        )
+        categories = {c.evidence_category for c in claims}
+        assert "customer_preference" in categories
+        assert "customer_complaint" in categories
+
+    def test_page_fetcher_detects_js_block_shell(self):
+        from app.services.research.page_fetcher import PageFetcher
+        fetcher = PageFetcher()
+        assert fetcher._is_blocked_or_empty("Please enable JavaScript and cookies to continue.")
+        assert not fetcher._is_blocked_or_empty("A" * 250)
+
 
 class TestStrategyValidator:
 

@@ -16,17 +16,17 @@ logger = logging.getLogger(__name__)
 # ── Keyword patterns per evidence category ─────────────────────────────────────
 
 POSITIVE_PATTERNS = [
-    r"\b(love|loved|great|excellent|amazing|fantastic|wonderful|best|perfect|outstanding|superb)\b",
-    r"\b(fresh|delicious|tasty|yummy|good|nice|recommend|highly recommend)\b",
-    r"\b(friendly|helpful|quick|fast|clean|cozy|comfortable|beautiful)\b",
-    r"\b(worth it|value for money|affordable|reasonable|good price)\b",
+    r"\b(love|loved|great|excellent|amazing|fantastic|wonderful|best|perfect|outstanding|superb|awesome)\b",
+    r"\b(fresh|delicious|tasty|yummy|good|nice|recommend|highly recommend|must visit|must try)\b",
+    r"\b(friendly|helpful|quick|fast|clean|cozy|comfortable|beautiful|ambiance|atmosphere|polite|courteous|hygienic)\b",
+    r"\b(worth it|value for money|affordable|reasonable|good price|reliable|timely|responsive|professional)\b",
     r"\b(will (come|visit|return|be back)|coming back|regular customer|loyal)\b",
 ]
 
 NEGATIVE_PATTERNS = [
-    r"\b(bad|terrible|awful|horrible|worst|poor|disappointing|disgusting)\b",
-    r"\b(slow|rude|unfriendly|dirty|expensive|overpriced|noisy|crowded)\b",
-    r"\b(complaint|issue|problem|wait|waiting|waited|long wait)\b",
+    r"\b(bad|terrible|awful|horrible|worst|poor|disappointing|disappointed|disgusting|pathetic|mediocre)\b",
+    r"\b(slow|rude|unfriendly|dirty|expensive|overpriced|overcharged|noisy|crowded|unresponsive)\b",
+    r"\b(complaint|issue|problem|wait|waiting|waited|long wait|delay|delayed|late|defective)\b",
     r"\b(never (again|coming back|return)|avoid|not worth|waste)\b",
     r"\b(cold food|wrong order|missing|stale|small portion)\b",
 ]
@@ -116,34 +116,30 @@ class EvidenceExtractor:
         return claims[:20]
 
     def _split_sentences(self, text: str) -> list[str]:
-        """Simple sentence splitter."""
-        # Split on sentence-ending punctuation followed by space+capital
-        sents = re.split(r"(?<=[.!?])\s+(?=[A-Z])", text)
-        # Also split on newlines
-        result = []
-        for s in sents:
-            result.extend(s.split("\n"))
-        return [s.strip() for s in result if s.strip()]
+        """Split text into sentences and bullet/pipe segments."""
+        # Split on sentence punctuation followed by whitespace, newlines, or bullet/pipe delimiters
+        chunks = re.split(r"(?<=[.!?])\s+|\n+|(?:\s+\|\s+|\s*•\s*)", text)
+        return [s.strip() for s in chunks if s and s.strip()]
 
     def _classify_sentence(self, sentence: str) -> Optional[str]:
         """Return the most likely evidence category for a sentence, or None."""
         lower = sentence.lower()
 
-        # Pricing takes priority
-        for p in PRICING_PATTERNS:
-            if re.search(p, lower):
-                return "pricing"
-
-        # Customer preference / complaint
         pos_score = sum(1 for p in POSITIVE_PATTERNS if re.search(p, lower))
         neg_score = sum(1 for p in NEGATIVE_PATTERNS if re.search(p, lower))
 
+        # Let clear praise/complaints (e.g. "great coffee for Rs. 200" or "overpriced & slow")
+        # surface as customer voice instead of being hidden by pricing-only rules.
         if pos_score > 0 and neg_score == 0:
             return "customer_preference"
         if neg_score > 0 and pos_score == 0:
             return "customer_complaint"
         if pos_score > 0 and neg_score > 0:
             return "customer_experience"
+
+        for p in PRICING_PATTERNS:
+            if re.search(p, lower):
+                return "pricing"
 
         # Market trends
         for p in MARKET_TREND_PATTERNS:
@@ -179,9 +175,11 @@ class EvidenceExtractor:
         if category == "pricing":
             base += 0.1  # Pricing patterns are fairly precise
 
-        # Penalize very short sentences
+        # Penalize very short sentences, but keep real review_platform/forum snippets extractable
         if len(sentence) < 40:
             base -= 0.1
+            if not is_fetched_page and source_category in ("review_platform", "community_forum", "social_platform"):
+                base = max(base, 0.28)
 
         return round(min(max(base, 0.0), 1.0), 3)
 
