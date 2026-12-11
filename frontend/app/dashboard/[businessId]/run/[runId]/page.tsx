@@ -7,7 +7,7 @@ import type {
   Run, Business, CustomerIntelligence, Competitor,
   Opportunity, Recommendation, Evidence,
 } from "@/types";
-import { formatDate, confidenceBadgeColor } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import {
   BarChart3, Brain, Users, TrendingUp, Target, BookOpen,
   CheckCircle2, AlertCircle, XCircle, ChevronRight,
@@ -458,7 +458,6 @@ function OverviewTab({ run, progress, isRunning, isFailed, isComplete, runSummar
           <div className="space-y-3">
             {topRecs.map((rec) => (
               <div key={rec.recommendation_id} className="flex items-start gap-3 p-3 rounded-lg bg-white/3 border border-white/5">
-                <span className={`text-xs px-2 py-0.5 rounded-full border flex-shrink-0 mt-0.5 ${confidenceBadgeColor(rec.confidence_label)}`}>{rec.confidence_label}</span>
                 <div className="min-w-0">
                   <p className="text-white text-sm font-medium leading-snug">{rec.title}</p>
                   <p className="text-slate-500 text-xs mt-0.5">{humanizeCategory(rec.category)}</p>
@@ -559,7 +558,6 @@ function RecommendationsTab({ recommendations, isComplete, onSelect }: {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">{humanizeCategory(rec.category)}</span>
-                <span className={`text-xs px-2.5 py-0.5 rounded-full border ${confidenceBadgeColor(rec.confidence_label)}`}>{rec.confidence_label} confidence</span>
               </div>
               <h3 className="text-white font-semibold text-sm sm:text-base mb-2 group-hover:text-blue-300 transition-colors leading-snug">{rec.title}</h3>
               {rec.groq_explanation && <p className="text-slate-400 text-sm leading-relaxed line-clamp-2">{cleanText(rec.groq_explanation)}</p>}
@@ -607,7 +605,6 @@ function RecDrawer({ rec, evidenceMap, onClose }: {
           <button onClick={onClose} className="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors text-lg leading-none" aria-label="Close">×</button>
           <div className="flex items-center gap-2 mb-3 flex-wrap pr-6">
             <span className="text-xs px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/25">{humanizeCategory(rec.category)}</span>
-            <span className={`text-xs px-2.5 py-1 rounded-full border ${confidenceBadgeColor(rec.confidence_label)}`}>{rec.confidence_label} confidence</span>
           </div>
           <h3 className="text-white font-bold text-base sm:text-lg leading-snug pr-6">{rec.title}</h3>
         </div>
@@ -736,7 +733,6 @@ function CustomersTab({ ci, isComplete, businessName }: { ci: CustomerIntelligen
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <p className="text-slate-500 text-xs">Based on {ci.evidence_count} customer voice evidence items</p>
-        <span className={`text-xs px-2.5 py-0.5 rounded-full border ${confidenceBadgeColor(ci.confidence_label)}`}>{ci.confidence_label} confidence</span>
       </div>
       {totalExcluded > 0 && (
         <div className="px-3 py-2.5 rounded-lg bg-amber-500/8 border border-amber-500/20 flex items-start gap-2">
@@ -878,7 +874,6 @@ function OpportunityCard({ opp }: { opp: Opportunity }) {
     <div className="glass-card p-6">
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">{humanizeCategory(opp.category)}</span>
-        <span className={`text-xs px-2.5 py-0.5 rounded-full border ${confidenceBadgeColor(opp.confidence_label)}`}>{opp.confidence_label}</span>
         {isHyp && <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-700/50 text-slate-400 border border-slate-600/50">Hypothesis — needs validation</span>}
       </div>
       <h3 className="text-white font-semibold text-base mb-2 leading-snug">{opp.title}</h3>
