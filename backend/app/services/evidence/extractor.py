@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 POSITIVE_PATTERNS = [
     r"\b(love|loved|great|excellent|amazing|fantastic|wonderful|best|perfect|outstanding|superb|awesome)\b",
     r"\b(fresh|delicious|tasty|yummy|good|nice|recommend|highly recommend|must visit|must try)\b",
-    r"\b(friendly|helpful|quick|fast|clean|cozy|comfortable|beautiful|ambiance|atmosphere|polite|courteous|hygienic)\b",
+    r"\b(friendly|helpful|quick|clean|cozy|comfortable|beautiful|ambiance|atmosphere|polite|courteous|hygienic)\b|\bfast\b(?!\s*food\b)",
     r"\b(worth it|value for money|affordable|reasonable|good price|reliable|timely|responsive|professional)\b",
     r"\b(will (come|visit|return|be back)|coming back|regular customer|loyal)\b",
 ]
@@ -26,7 +26,9 @@ POSITIVE_PATTERNS = [
 NEGATIVE_PATTERNS = [
     r"\b(bad|terrible|awful|horrible|worst|poor|disappointing|disappointed|disgusting|pathetic|mediocre)\b",
     r"\b(slow|rude|unfriendly|dirty|expensive|overpriced|overcharged|noisy|crowded|unresponsive)\b",
-    r"\b(complaint|issue|problem|wait|waiting|waited|long wait|delay|delayed|late|defective)\b",
+    r"\b(complaint|issue|problem|waiting|waited|long wait|had to wait|wait time|delay|delayed|defective)\b"
+    r"|\b(?:arrived|delivered|delivery|came|got|ran|running|too|very|always|super|extremely)\s+late\b"
+    r"|\blate\s+(?:delivery|order|orders|service|arrival)\b",
     r"\b(never (again|coming back|return)|avoid|not worth|waste)\b",
     r"\b(cold food|wrong order|missing|stale|small portion)\b",
 ]
@@ -124,6 +126,14 @@ def clean_review_chrome(text: str) -> str:
         # Strip trailing glued street address or next reviewer's avatar initial
         cleaned = re.sub(r"\s+Address:\s*.*$", "", cleaned, flags=re.IGNORECASE).strip()
         cleaned = re.sub(r"(?<=[a-z]{2})\s+[A-Z]$", "", cleaned).strip()
+
+    # Strip leading snippet truncation markers such as "Read more [...] "
+    cleaned = re.sub(
+        r"^(?:(?:Read|See|Show)\s+more\s*(?:\[\.\.\.\]|…|\.\.\.)?\s*|\[\.\.\.\]\s*)+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip()
 
     return re.sub(r"\s+", " ", cleaned).strip()
 

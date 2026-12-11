@@ -90,11 +90,11 @@ def test_page_fetcher_strips_buttons_cf_email_and_separates_cards():
     assert "\n" in extracted
 
 
-def test_customer_intelligence_drops_wrong_city_branch_and_noise():
+def test_customer_intelligence_prioritizes_location_and_drops_noise():
     dna = BusinessDNA(
         name="Wow Momos",
         industry="Cafe / Coffee Shop",
-        location="Kothrud",
+        location="Kothrud, Pune",
         target_customer="Students and young professionals",
         products_services="Steamed momos, pan fried momos",
         primary_goal="Increase local footfall",
@@ -110,9 +110,10 @@ def test_customer_intelligence_drops_wrong_city_branch_and_noise():
         },
         {
             "id": "e2",
-            "claim": "Wow momos are generally good but this was from Garia station branch, kolkata.",
+            "claim": "Great variety of momos and dips.",
             "evidence_category": "customer_preference",
             "source_category": "review_platform",
+            "source_url": "https://mouthshut.com/wow-momo-reviews",
             "validation_status": "valid",
             "is_duplicate": False,
         },
@@ -121,6 +122,7 @@ def test_customer_intelligence_drops_wrong_city_branch_and_noise():
             "claim": "Steamed momos in Kothrud, Pune were fresh and served fast.",
             "evidence_category": "customer_preference",
             "source_category": "review_platform",
+            "source_url": "https://zomato.com/pune/wow-momo-kothrud/reviews",
             "validation_status": "valid",
             "is_duplicate": False,
         },
@@ -134,7 +136,11 @@ def test_customer_intelligence_drops_wrong_city_branch_and_noise():
         },
     ]
     ci = CustomerIntelligenceService().analyze("run_wow", evidence, dna=dna)
-    assert ci.what_customers_like == ["Steamed momos in Kothrud, Pune were fresh and served fast."]
+    # Local Kothrud/Pune review ranks ahead of generic national reviews; UI chrome is dropped
+    assert ci.what_customers_like == [
+        "Steamed momos in Kothrud, Pune were fresh and served fast.",
+        "Great variety of momos and dips.",
+    ]
     assert ci.what_customers_dislike == ["Hair found in momo and rude behaviour of staff"]
 
 
@@ -169,3 +175,56 @@ def test_source_ranker_matches_brand_with_punctuation_and_local_city():
     ]
     ranked = SourceRanker().rank_and_select(sources, dna, max_sources=2)
     assert ranked[0].source_id == "local"
+
+
+def test_late_hours_not_complaint_read_more_stripped_and_no_midword_chop():
+    extractor = EvidenceExtractor()
+
+    # Opening hours mentioning "late morning to late evening" must not become a complaint
+    hours_claims = extractor.extract_from_text(
+        "Momos in Kamla Nagar are usually available from around late morning to late evening at most places.",
+        source_category="review_platform",
+        is_fetched_page=False,
+    )
+    assert not any(c.evidence_category == "customer_complaint" for c in hours_claims)
+
+    # Real lateness still registers as a complaint
+    late_claims = extractor.extract_from_text(
+        "Delivery was very late and the momos arrived cold.",
+        source_category="review_platform",
+        is_fetched_page=False,
+    )
+    assert any(c.evidence_category == "customer_complaint" for c in late_claims)
+
+    # "Read more [...]" prefix is cleanly removed
+    assert clean_review_chrome("Read more [...] Wow momo is an amazing franchise.") == "Wow momo is an amazing franchise."
+
+    # Long claims over 120 chars are not cut off mid-word (e.g. "cheese chi")
+    long_claim = (
+        "They truly did something wonderful with this Tibetan delight called Momo, "
+        "their renditions of momo range from cheese chilli momos to tandoori platters."
+    )
+    dna = BusinessDNA(
+        name="Wow Momos",
+        industry="Cafe / Coffee Shop",
+        location="Kothrud",
+        target_customer="Students",
+        products_services="Momos",
+        primary_goal="Local growth",
+    )
+    ci = CustomerIntelligenceService().analyze(
+        "run_long",
+        [
+            {
+                "id": "e1",
+                "claim": long_claim,
+                "evidence_category": "customer_preference",
+                "source_category": "review_platform",
+                "validation_status": "valid",
+                "is_duplicate": False,
+            },
+        ],
+        dna=dna,
+    )
+    assert ci.what_customers_like == [long_claim]
+

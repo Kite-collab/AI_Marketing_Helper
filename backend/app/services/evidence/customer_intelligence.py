@@ -17,41 +17,6 @@ logger = logging.getLogger(__name__)
 
 CUSTOMER_VOICE_CATEGORIES = {"review_platform", "community_forum", "social_platform"}
 
-_SUBURB_TO_CITY = {
-    "kothrud": "pune", "viman nagar": "pune", "baner": "pune", "wakad": "pune",
-    "hinjewadi": "pune", "hadapsar": "pune", "koregaon park": "pune",
-    "karve nagar": "pune", "pimpri": "pune", "chinchwad": "pune",
-    "bandra": "mumbai", "andheri": "mumbai", "powai": "mumbai", "dadar": "mumbai",
-    "juhu": "mumbai", "thane": "mumbai", "navi mumbai": "mumbai",
-    "koramangala": "bangalore", "indiranagar": "bangalore", "whitefield": "bangalore",
-    "jayanagar": "bangalore", "hsr": "bangalore",
-    "connaught place": "delhi", "hauz khas": "delhi", "saket": "delhi",
-    "gurgaon": "delhi", "gurugram": "delhi", "noida": "delhi",
-    "garia": "kolkata", "salt lake": "kolkata", "park street": "kolkata",
-    "adyar": "chennai", "anna nagar": "chennai", "t nagar": "chennai",
-    "banjara hills": "hyderabad", "jubilee hills": "hyderabad", "madhapur": "hyderabad",
-}
-
-_CITY_ALIASES = {
-    "new delhi": "delhi",
-    "calcutta": "kolkata",
-    "bombay": "mumbai",
-    "bengaluru": "bangalore",
-}
-
-_EXPLICIT_BRANCH_CITY_RE = re.compile(
-    r"(?:"
-    r"(?:\bfrom|\bbranch[, ]+|\bin|\bat|\boutlets?\s+(?:in|at))\s+"
-    r"(?P<city1>kolkata|calcutta|delhi|new delhi|mumbai|bombay|bangalore|bengaluru|"
-    r"chennai|hyderabad|ahmedabad|jaipur|lucknow|chandigarh|surat|kochi|nagpur|"
-    r"indore|bhopal|patna|guwahati|pune|london|new york|chicago|austin)"
-    r"|\b(?P<city2>kolkata|calcutta|delhi|new delhi|mumbai|bombay|bangalore|bengaluru|"
-    r"chennai|hyderabad|ahmedabad|jaipur|lucknow|chandigarh|surat|kochi|nagpur|"
-    r"indore|bhopal|patna|guwahati|pune|london|new york|chicago|austin)\s+branch"
-    r")\b",
-    re.IGNORECASE,
-)
-
 ASPECT_KEYWORDS = {
     "product_quality": ["food", "quality", "fresh", "stale", "taste", "flavor", "menu", "item", "dish", "product", "precision", "finish", "tolerance", "material", "casting", "tooling"],
     "service": ["staff", "service", "waiter", "team", "help", "helpful", "rude", "friendly", "attentive", "support", "response", "communication", "engineer"],
@@ -114,11 +79,16 @@ class CustomerIntelligenceService:
                 continue
             if not self._is_relevant_to_business(cleaned_claim, dna):
                 continue
-            if self._is_location_mismatched(cleaned_claim, dna):
-                continue
 
             customer_evidence.append(
                 {**e, "claim": cleaned_claim} if cleaned_claim != e.get("claim", "") else e
+            )
+
+        # Prioritize claims/sources matching the user's configured location tokens first
+        if dna and getattr(dna, "location", ""):
+            customer_evidence.sort(
+                key=lambda ev: self._location_match_score(ev, dna),
+                reverse=True,
             )
 
         result.evidence_count = len(customer_evidence)
@@ -178,41 +148,34 @@ class CustomerIntelligenceService:
             return True
         return not any(noise in claim_lower for noise in RETAIL_NOISE_PATTERNS)
 
-    def _is_location_mismatched(self, claim: str, dna: Optional[Any]) -> bool:
-        """Exclude claims explicitly tied to a different city's branch or reviewer city."""
-        if not dna or not claim:
-            return False
+    def _location_match_score(self, ev: dict, dna: Optional[Any]) -> int:
+        """Score how well an evidence claim or source URL matches the business location tokens."""
         target_loc = (getattr(dna, "location", "") or "").lower().strip()
         if not target_loc:
-            return False
-
-        # Resolve expected city names (including parent city for known suburbs like Kothrud -> Pune)
-        allowed_cities: set[str] = set()
-        for word in re.findall(r"[a-z]+(?:\s+[a-z]+)?", target_loc):
-            canonical = _CITY_ALIASES.get(word, word)
-            allowed_cities.add(canonical)
-            if word in _SUBURB_TO_CITY:
-                allowed_cities.add(_SUBURB_TO_CITY[word])
-        for suburb, parent_city in _SUBURB_TO_CITY.items():
-            if suburb in target_loc:
-                allowed_cities.add(parent_city)
-
-        for m in _EXPLICIT_BRANCH_CITY_RE.finditer(claim):
-            raw_city = (m.group("city1") or m.group("city2") or "").lower().strip()
-            canonical_city = _CITY_ALIASES.get(raw_city, raw_city)
-            if canonical_city and canonical_city not in allowed_cities and canonical_city not in target_loc:
-                return True
-        return False
+            return 0
+        loc_tokens = [
+            tok for tok in re.findall(r"[a-z0-9]+", target_loc)
+            if len(tok) >= 3 and tok not in {"and", "the", "near"}
+        ]
+        if not loc_tokens:
+            return 0
+        haystack = f"{ev.get('claim', '')} {ev.get('source_url') or ''}".lower()
+        return sum(1 for tok in loc_tokens if tok in haystack)
 
     def _summarize_claims(self, evidence_list: List[dict]) -> List[str]:
-        """Return deduplicated short summaries of claims."""
+        """Return deduplicated readable summaries of claims without mid-word truncation."""
         seen: set[str] = set()
         summaries = []
+        max_len = 220
         for e in evidence_list:
             claim = e.get("claim", "").strip()
             if not claim:
                 continue
-            short = claim[:120]
+            if len(claim) <= max_len:
+                short = claim
+            else:
+                clipped = claim[:max_len].rsplit(" ", 1)[0].rstrip(" ,;:-")
+                short = f"{clipped}…" if clipped else claim[:max_len]
             key = short.lower()[:60]
             if key not in seen:
                 seen.add(key)

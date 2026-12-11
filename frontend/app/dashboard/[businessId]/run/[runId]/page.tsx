@@ -176,7 +176,10 @@ function cleanCustomerInsight(raw: string): string {
       .trim();
   }
 
-  return s.replace(/\s+/g, " ").trim();
+  return s
+    .replace(/^(?:(?:Read|See|Show)\s+more\s*(?:\[\.\.\.\]|…|\.\.\.)?\s*|\[\.\.\.\]\s*)+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function isNoiseCustomerInsight(text: string): boolean {
@@ -348,7 +351,7 @@ export default function RunDashboard({ params }: { params: { businessId: string;
                   <p className="text-slate-500 text-xs mt-0.5 flex items-center gap-1.5 flex-wrap">
                     <span>{humanizeCategory(business.industry)}</span>
                     {business.location && <><span className="text-slate-700">·</span><span className="flex items-center gap-0.5"><MapPin className="w-2.5 h-2.5" />{business.location}</span></>}
-                    
+
                   </p>
                 )}
               </div>
@@ -363,9 +366,8 @@ export default function RunDashboard({ params }: { params: { businessId: string;
             {tabs.map(({ id, label, icon: Icon }) => (
               <button key={id} onClick={() => setActiveTab(id)}
                 disabled={!isComplete && !isFailed && id !== "overview"}
-                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium rounded-t-lg border-b-2 transition-all whitespace-nowrap flex-shrink-0 ${
-                  activeTab === id ? "text-blue-400 border-blue-500 bg-blue-500/5" : "text-slate-500 border-transparent hover:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
-                }`}>
+                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium rounded-t-lg border-b-2 transition-all whitespace-nowrap flex-shrink-0 ${activeTab === id ? "text-blue-400 border-blue-500 bg-blue-500/5" : "text-slate-500 border-transparent hover:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
+                  }`}>
                 <Icon className="w-3.5 h-3.5" />{label}
               </button>
             ))}
@@ -581,13 +583,12 @@ function OverviewTab({ run, progress, isRunning, isFailed, isComplete, runSummar
             <div className="space-y-1.5">
               {run.stages.map((stage) => (
                 <div key={stage.id} className="flex items-center gap-2.5">
-                  <span className={`w-4 h-4 flex items-center justify-center text-xs flex-shrink-0 rounded-full border ${
-                    stage.status === "completed" ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" :
+                  <span className={`w-4 h-4 flex items-center justify-center text-xs flex-shrink-0 rounded-full border ${stage.status === "completed" ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" :
                     stage.status === "running" ? "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse" :
-                    stage.status === "failed" ? "bg-red-500/15 text-red-400 border-red-500/30" :
-                    stage.status === "skipped" ? "bg-slate-700 text-slate-500 border-slate-600" :
-                    "border-slate-700 text-slate-600"
-                  }`}>
+                      stage.status === "failed" ? "bg-red-500/15 text-red-400 border-red-500/30" :
+                        stage.status === "skipped" ? "bg-slate-700 text-slate-500 border-slate-600" :
+                          "border-slate-700 text-slate-600"
+                    }`}>
                     {stage.status === "completed" ? "✓" : stage.status === "failed" ? "×" : stage.status === "skipped" ? "⊘" : stage.status === "running" ? "⟳" : "○"}
                   </span>
                   <span className={`text-xs flex-1 ${stage.status === "completed" ? "text-slate-400" : stage.status === "running" ? "text-blue-300" : "text-slate-600"}`}>
@@ -765,12 +766,12 @@ function CustomersTab({ ci, isComplete, businessName }: { ci: CustomerIntelligen
   if (!ci || ci.confidence_label === "insufficient") return <EmptyState icon={Users} text="Insufficient customer voice evidence was found. This may be because the business has few online reviews, or they are behind paywalls." />;
 
   // Apply cross-business attribution filter to each section
-  const likesResult     = applyAttributionFilter(ci.what_customers_like, businessName);
-  const dislikesResult  = applyAttributionFilter(ci.what_customers_dislike, businessName);
+  const likesResult = applyAttributionFilter(ci.what_customers_like, businessName);
+  const dislikesResult = applyAttributionFilter(ci.what_customers_dislike, businessName);
   const mentionedResult = applyAttributionFilter(ci.frequently_mentioned, businessName);
-  const prioritiesResult= applyAttributionFilter(ci.customer_priorities, businessName);
-  const totalExcluded   = likesResult.excludedCount + dislikesResult.excludedCount +
-                          mentionedResult.excludedCount + prioritiesResult.excludedCount;
+  const prioritiesResult = applyAttributionFilter(ci.customer_priorities, businessName);
+  const totalExcluded = likesResult.excludedCount + dislikesResult.excludedCount +
+    mentionedResult.excludedCount + prioritiesResult.excludedCount;
 
   const hasAnyContent = [
     likesResult.filtered, dislikesResult.filtered,
@@ -839,9 +840,9 @@ function CISection({ title, items, icon: Icon, colorClass, businessName }: { tit
   const [expanded, setExpanded] = useState(false);
   const cm: Record<ColorClass, { bg: string; border: string; ic: string }> = {
     emerald: { bg: "bg-emerald-500/5", border: "border-emerald-500/15", ic: "text-emerald-400" },
-    red:     { bg: "bg-red-500/5",     border: "border-red-500/15",     ic: "text-red-400" },
-    blue:    { bg: "bg-blue-500/5",    border: "border-blue-500/15",    ic: "text-blue-400" },
-    purple:  { bg: "bg-purple-500/5",  border: "border-purple-500/15",  ic: "text-purple-400" },
+    red: { bg: "bg-red-500/5", border: "border-red-500/15", ic: "text-red-400" },
+    blue: { bg: "bg-blue-500/5", border: "border-blue-500/15", ic: "text-blue-400" },
+    purple: { bg: "bg-purple-500/5", border: "border-purple-500/15", ic: "text-purple-400" },
   };
   const c = cm[colorClass];
   // Deduplicate and clean — attribution filter already applied upstream by CustomersTab
