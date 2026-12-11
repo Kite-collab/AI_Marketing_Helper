@@ -11,9 +11,46 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
+from app.services.evidence.extractor import clean_review_chrome, is_review_noise
+
 logger = logging.getLogger(__name__)
 
 CUSTOMER_VOICE_CATEGORIES = {"review_platform", "community_forum", "social_platform"}
+
+_SUBURB_TO_CITY = {
+    "kothrud": "pune", "viman nagar": "pune", "baner": "pune", "wakad": "pune",
+    "hinjewadi": "pune", "hadapsar": "pune", "koregaon park": "pune",
+    "karve nagar": "pune", "pimpri": "pune", "chinchwad": "pune",
+    "bandra": "mumbai", "andheri": "mumbai", "powai": "mumbai", "dadar": "mumbai",
+    "juhu": "mumbai", "thane": "mumbai", "navi mumbai": "mumbai",
+    "koramangala": "bangalore", "indiranagar": "bangalore", "whitefield": "bangalore",
+    "jayanagar": "bangalore", "hsr": "bangalore",
+    "connaught place": "delhi", "hauz khas": "delhi", "saket": "delhi",
+    "gurgaon": "delhi", "gurugram": "delhi", "noida": "delhi",
+    "garia": "kolkata", "salt lake": "kolkata", "park street": "kolkata",
+    "adyar": "chennai", "anna nagar": "chennai", "t nagar": "chennai",
+    "banjara hills": "hyderabad", "jubilee hills": "hyderabad", "madhapur": "hyderabad",
+}
+
+_CITY_ALIASES = {
+    "new delhi": "delhi",
+    "calcutta": "kolkata",
+    "bombay": "mumbai",
+    "bengaluru": "bangalore",
+}
+
+_EXPLICIT_BRANCH_CITY_RE = re.compile(
+    r"(?:"
+    r"(?:\bfrom|\bbranch[, ]+|\bin|\bat|\boutlets?\s+(?:in|at))\s+"
+    r"(?P<city1>kolkata|calcutta|delhi|new delhi|mumbai|bombay|bangalore|bengaluru|"
+    r"chennai|hyderabad|ahmedabad|jaipur|lucknow|chandigarh|surat|kochi|nagpur|"
+    r"indore|bhopal|patna|guwahati|pune|london|new york|chicago|austin)"
+    r"|\b(?P<city2>kolkata|calcutta|delhi|new delhi|mumbai|bombay|bangalore|bengaluru|"
+    r"chennai|hyderabad|ahmedabad|jaipur|lucknow|chandigarh|surat|kochi|nagpur|"
+    r"indore|bhopal|patna|guwahati|pune|london|new york|chicago|austin)\s+branch"
+    r")\b",
+    re.IGNORECASE,
+)
 
 ASPECT_KEYWORDS = {
     "product_quality": ["food", "quality", "fresh", "stale", "taste", "flavor", "menu", "item", "dish", "product", "precision", "finish", "tolerance", "material", "casting", "tooling"],
@@ -62,14 +99,27 @@ class CustomerIntelligenceService:
     def analyze(self, run_id: str, evidence_list: List[dict], dna: Optional[Any] = None) -> CustomerIntelligence:
         result = CustomerIntelligence(run_id=run_id)
 
-        # ── Filter to customer-voice evidence only ─────────────────────────────
-        customer_evidence = [
-            e for e in evidence_list
-            if e.get("source_category") in CUSTOMER_VOICE_CATEGORIES
-            and e.get("validation_status") in ("valid", "uncertain")
-            and not e.get("is_duplicate", False)
-            and self._is_relevant_to_business(e.get("claim", ""), dna)
-        ]
+        # ── Filter and clean customer-voice evidence only ──────────────────────
+        customer_evidence: List[dict] = []
+        for e in evidence_list:
+            if (
+                e.get("source_category") not in CUSTOMER_VOICE_CATEGORIES
+                or e.get("validation_status") not in ("valid", "uncertain")
+                or e.get("is_duplicate", False)
+            ):
+                continue
+
+            cleaned_claim = clean_review_chrome(e.get("claim", ""))
+            if not cleaned_claim or is_review_noise(cleaned_claim):
+                continue
+            if not self._is_relevant_to_business(cleaned_claim, dna):
+                continue
+            if self._is_location_mismatched(cleaned_claim, dna):
+                continue
+
+            customer_evidence.append(
+                {**e, "claim": cleaned_claim} if cleaned_claim != e.get("claim", "") else e
+            )
 
         result.evidence_count = len(customer_evidence)
 
@@ -127,6 +177,32 @@ class CustomerIntelligenceService:
         if biz_name and biz_name in claim_lower:
             return True
         return not any(noise in claim_lower for noise in RETAIL_NOISE_PATTERNS)
+
+    def _is_location_mismatched(self, claim: str, dna: Optional[Any]) -> bool:
+        """Exclude claims explicitly tied to a different city's branch or reviewer city."""
+        if not dna or not claim:
+            return False
+        target_loc = (getattr(dna, "location", "") or "").lower().strip()
+        if not target_loc:
+            return False
+
+        # Resolve expected city names (including parent city for known suburbs like Kothrud -> Pune)
+        allowed_cities: set[str] = set()
+        for word in re.findall(r"[a-z]+(?:\s+[a-z]+)?", target_loc):
+            canonical = _CITY_ALIASES.get(word, word)
+            allowed_cities.add(canonical)
+            if word in _SUBURB_TO_CITY:
+                allowed_cities.add(_SUBURB_TO_CITY[word])
+        for suburb, parent_city in _SUBURB_TO_CITY.items():
+            if suburb in target_loc:
+                allowed_cities.add(parent_city)
+
+        for m in _EXPLICIT_BRANCH_CITY_RE.finditer(claim):
+            raw_city = (m.group("city1") or m.group("city2") or "").lower().strip()
+            canonical_city = _CITY_ALIASES.get(raw_city, raw_city)
+            if canonical_city and canonical_city not in allowed_cities and canonical_city not in target_loc:
+                return True
+        return False
 
     def _summarize_claims(self, evidence_list: List[dict]) -> List[str]:
         """Return deduplicated short summaries of claims."""

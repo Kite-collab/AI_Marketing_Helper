@@ -180,19 +180,27 @@ class PageFetcher:
         return len(stripped) < 1500 and any(marker in lower for marker in BOT_SHELL_MARKERS)
 
     def _extract_text(self, html: str) -> str:
-        """Extract readable text from HTML using BeautifulSoup."""
+        """Extract readable text from HTML using BeautifulSoup while preserving block boundaries."""
         try:
             from bs4 import BeautifulSoup
             soup = BeautifulSoup(html, "html.parser")
 
-            # Remove script, style, nav, footer elements
-            for tag in soup(["script", "style", "nav", "footer", "header", "aside"]):
+            # Remove non-content / UI chrome elements and obfuscated email spans
+            for tag in soup(["script", "style", "nav", "footer", "header", "aside", "noscript", "svg", "button", "select"]):
+                tag.decompose()
+            for tag in soup.select(".__cf_email__, [data-cfemail]"):
                 tag.decompose()
 
-            text = soup.get_text(separator=" ", strip=True)
-            # Collapse whitespace
-            text = re.sub(r"\s+", " ", text).strip()
-            return text
+            # Preserve line breaks across block elements so adjacent review cards
+            # and UI widgets do not get glued into a single sentence.
+            for br in soup.find_all("br"):
+                br.replace_with("\n")
+            for blk in soup.find_all(["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article", "blockquote", "td", "th"]):
+                blk.append("\n")
+
+            text = soup.get_text(separator=" ")
+            lines = [re.sub(r"[ \t\r\f\v]+", " ", ln).strip() for ln in text.splitlines()]
+            return "\n".join(ln for ln in lines if ln)
         except ImportError:
             # Fallback: strip tags with regex (less accurate)
             clean = re.sub(r"<[^>]+>", " ", html)

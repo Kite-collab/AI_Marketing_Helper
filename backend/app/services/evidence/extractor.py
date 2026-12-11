@@ -50,6 +50,139 @@ MARKET_TREND_PATTERNS = [
     r"\b(?:2024|2025|new|modern|emerging|latest|recent)\b",
 ]
 
+_REVIEW_CHROME_MARKERS = (
+    "found this helpful",
+    "other people found this review helpful",
+    "write a comment",
+    "report copy",
+    "[email protected]",
+    "file a complaint",
+    "submit a complaint",
+)
+
+_SUBSTANTIVE_FEEDBACK_RE = re.compile(
+    r"\b(?:food|taste|flavor|momo|momos|coffee|tea|drink|dish|menu|portion|"
+    r"quality|fresh|stale|cold|hot|spicy|salty|sweet|hygien\w*|dirty|hair|insect|"
+    r"staff|waiter|service|rude|polite|friendly|slow|fast|delay\w*|wait\w*|late|"
+    r"deliver\w*|order\w*|wrong|missing|refund|price|cost|overcharg\w*|expensiv\w*|"
+    r"ambian\w*|atmospher\w*|clean|packing|packaging|product|tool\w*|precision|"
+    r"bad|worst|poor|good|great|best|love|loved|awesome|delicious|tasty|terrible)\b",
+    re.IGNORECASE,
+)
+
+
+def clean_review_chrome(text: str) -> str:
+    """
+    Strip scraped review-site widget chrome, complaint-portal prefixes,
+    Cloudflare email placeholders, and glued card headers/footers.
+    """
+    if not text:
+        return ""
+
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    lower = cleaned.lower()
+    had_chrome = any(m in lower for m in _REVIEW_CHROME_MARKERS)
+
+    # Remove Cloudflare email obfuscation text
+    cleaned = re.sub(r"\[email\s+protected\]", " ", cleaned, flags=re.IGNORECASE)
+
+    # MouthShut / complaint cards glue headers ending with "Report Copy" before the review body.
+    if re.search(r"\bReport\s+Copy\b", cleaned, flags=re.IGNORECASE):
+        parts = re.split(r"\bReport\s+Copy\b", cleaned, flags=re.IGNORECASE)
+        cleaned = parts[-1].strip()
+        had_chrome = True
+
+    # Strip remaining leading review widget text & reviewer header metadata
+    cleaned = re.sub(
+        r"^(?:Helpful\s+\d+\s+other people found this review helpful\s*|"
+        r"\d+\s+other people found this review helpful\s*|"
+        r"\d+\s+found this helpful\s*|"
+        r"Found this helpful\??\s*|"
+        r"Helpful\s+(?=Found this helpful|\d+\s+other|\d+\s+found|$)|"
+        r"Helpful\s*$|"
+        r"Write a comment\s*)+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip()
+
+    # Strip reviewer handle + city + date header if it remained after Report Copy / widget prefix
+    if had_chrome:
+        cleaned = re.sub(
+            r"^(?:[A-Z]\s+)?[A-Za-z0-9_.*@-]+\s+from\s+[A-Za-z][A-Za-z\s,.-]{1,40}?\s+"
+            r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\s*",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        ).strip()
+        cleaned = re.sub(
+            r"^(?:[A-Z]\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\s*",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        ).strip()
+        # Strip trailing glued street address or next reviewer's avatar initial
+        cleaned = re.sub(r"\s+Address:\s*.*$", "", cleaned, flags=re.IGNORECASE).strip()
+        cleaned = re.sub(r"(?<=[a-z]{2})\s+[A-Z]$", "", cleaned).strip()
+
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def is_review_noise(text: str) -> bool:
+    """
+    Return True when text is review-site UI boilerplate, complaint-portal
+    navigation/stats, reviewer byline-only metadata, or non-informative filing text.
+    """
+    if not text or len(text.strip()) < 15:
+        return True
+
+    lower = text.strip().lower()
+
+    if any(
+        phrase in lower
+        for phrase in (
+            "found this helpful",
+            "other people found this review helpful",
+            "was this review helpful",
+            "file a complaint",
+            "submit a complaint",
+            "post a complaint",
+            "lodge a complaint",
+            "write a comment",
+            "write a review",
+            "add a review",
+            "read all reviews",
+        )
+    ):
+        return True
+
+    if re.search(r"\b\d+\s+complaints?\b", lower) and (
+        "rank #" in lower or "pvt ltd" in lower or "submit" in lower
+    ):
+        return True
+
+    if re.search(r"\brank\s*#\s*\d+\b", lower):
+        return True
+
+    # Meta-only complaint filing line with no concrete defect/issue mentioned
+    if (
+        re.search(r"\b(?:registered|filed|lodged|raised)\s+(?:this\s+|a\s+|the\s+)?complaint\b", lower)
+        and not _SUBSTANTIVE_FEEDBACK_RE.search(lower)
+    ):
+        return True
+
+    # Author/location byline only (e.g. "J Joy123* from Delhi," or "M meghna rout from Kol")
+    if (
+        re.match(
+            r"^(?:[A-Z]\s+)?[A-Za-z0-9_.*@-]+(?:\s+[A-Za-z0-9_.*@-]+){0,3}\s+from\s+[A-Za-z][A-Za-z\s,.-]{1,40}[,.]?$",
+            text.strip(),
+        )
+        and not _SUBSTANTIVE_FEEDBACK_RE.search(lower)
+    ):
+        return True
+
+    return False
+
 
 @dataclass
 class ExtractedClaim:
@@ -86,16 +219,16 @@ class EvidenceExtractor:
         claims: List[ExtractedClaim] = []
 
         for sent in sentences:
-            sent_stripped = sent.strip()
-            if len(sent_stripped) < 15:
+            sent_cleaned = clean_review_chrome(sent)
+            if len(sent_cleaned) < 15 or is_review_noise(sent_cleaned):
                 continue
 
-            category = self._classify_sentence(sent_stripped)
+            category = self._classify_sentence(sent_cleaned)
             if category is None:
                 continue
 
             confidence = self._compute_confidence(
-                sent_stripped, category, source_category, is_fetched_page
+                sent_cleaned, category, source_category, is_fetched_page
             )
 
             # Only extract if there's a signal above noise floor
@@ -104,9 +237,9 @@ class EvidenceExtractor:
 
             claims.append(ExtractedClaim(
                 claim_id=str(uuid.uuid4()),
-                claim=self._normalize_claim(sent_stripped),
+                claim=self._normalize_claim(sent_cleaned),
                 evidence_category=category,
-                source_passage=sent_stripped,
+                source_passage=sent_cleaned,
                 extraction_method="rule_based" if is_fetched_page else "snippet_only",
                 confidence=confidence,
                 is_direct=True,
@@ -116,9 +249,15 @@ class EvidenceExtractor:
         return claims[:20]
 
     def _split_sentences(self, text: str) -> list[str]:
-        """Split text into sentences and bullet/pipe segments."""
-        # Split on sentence punctuation followed by whitespace, newlines, or bullet/pipe delimiters
-        chunks = re.split(r"(?<=[.!?])\s+|\n+|(?:\s+\|\s+|\s*•\s*)", text)
+        """Split text into sentences, bullet/pipe segments, and review-card boundaries."""
+        # Split on sentence punctuation followed by whitespace, newlines, bullet/pipe delimiters,
+        # or inline review-card UI separators when scraped snippets flatten multiple cards.
+        chunks = re.split(
+            r"(?<=[.!?])\s+|\n+|(?:\s+\|\s+|\s*•\s*)|"
+            r"(?=\b(?:Helpful\s+(?:Found\s+this\s+helpful|\d+\s+other\s+people)|Write\s+a\s+comment\s+Report\s+Copy|File\s+a\s+Complaint)\b)",
+            text,
+            flags=re.IGNORECASE,
+        )
         return [s.strip() for s in chunks if s and s.strip()]
 
     def _classify_sentence(self, sentence: str) -> Optional[str]:

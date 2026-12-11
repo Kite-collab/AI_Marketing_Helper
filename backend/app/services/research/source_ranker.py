@@ -5,6 +5,7 @@ Deterministic scoring with documented weights and configurable limits.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import List
 from urllib.parse import urlparse
@@ -124,11 +125,21 @@ class SourceRanker:
         name_lower = dna.name.lower()
         location_lower = dna.location.lower()
         combined = (title + " " + snippet + " " + url).lower()
+        combined_norm = re.sub(r"[^a-z0-9\s]", " ", combined)
+        name_norm = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", name_lower)).strip()
+        name_tokens = [tok.rstrip("s") for tok in name_norm.split() if len(tok) >= 3]
 
         domain_tokens = self._extract_keywords(f"{dna.industry} {dna.products_services}")
         location_tokens = self._extract_keywords(location_lower)
 
-        has_name = name_lower in combined
+        has_name = (
+            (name_lower in combined)
+            or (bool(name_norm) and name_norm in combined_norm)
+            or (
+                len(name_tokens) >= 2
+                and all(tok in combined_norm for tok in name_tokens)
+            )
+        )
         domain_hits = sum(1 for tok in domain_tokens if tok in combined)
         loc_hit = location_lower in combined or any(tok in combined for tok in location_tokens)
 
@@ -139,9 +150,9 @@ class SourceRanker:
             br += min(0.4, 0.4 * (domain_hits / min(len(domain_tokens), 4)))
         elif dna.industry.lower() in combined:
             br += 0.3
-        # Only award location relevance if the source also mentions the business or domain
+        # Prioritize local matches when the source also matches the business or domain
         if loc_hit and (has_name or domain_hits > 0):
-            br += 0.1
+            br += 0.2
         br = min(br, 1.0)
 
         # ── Source quality ─────────────────────────────────────────────────────

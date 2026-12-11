@@ -145,17 +145,83 @@ export interface CIFilterResult {
   excludedCount: number;
 }
 
-/** Apply cross-business filter to a CI string array. Returns filtered list + count excluded. */
-function applyAttributionFilter(items: string[], businessName: string): CIFilterResult {
-  if (!businessName) return { filtered: items, excludedCount: 0 };
-  let excludedCount = 0;
-  const filtered = items.filter(item => {
-    if (isCrossBusinessClaim(item, businessName)) {
-      excludedCount++;
-      return false;
-    }
+/** Strip scraped review-widget chrome (e.g. Report Copy, [email protected], Helpful counts) from customer quotes. */
+function cleanCustomerInsight(raw: string): string {
+  let s = cleanText(raw).replace(/\s+/g, " ").trim();
+  if (!s) return "";
+
+  const hadChrome =
+    /\b(?:report\s+copy|write\s+a\s+comment|found\s+this\s+helpful|\[email\s+protected\])\b/i.test(s);
+
+  s = s.replace(/\[email\s+protected\]/gi, " ");
+
+  if (/\breport\s+copy\b/i.test(s)) {
+    const parts = s.split(/\breport\s+copy\b/i);
+    s = (parts[parts.length - 1] ?? "").trim();
+  }
+
+  s = s.replace(
+    /^(?:Helpful\s+\d+\s+other\s+people\s+found\s+this\s+review\s+helpful\s*|\d+\s+other\s+people\s+found\s+this\s+review\s+helpful\s*|\d+\s+found\s+this\s+helpful\s*|Found\s+this\s+helpful\??\s*|Helpful\s+(?=Found\s+this\s+helpful|\d+\s+other|\d+\s+found|$)|Helpful\s*$|Write\s+a\s+comment\s*)+/i,
+    ""
+  ).trim();
+
+  if (hadChrome) {
+    s = s
+      .replace(
+        /^(?:[A-Z]\s+)?[A-Za-z0-9_.*@-]+\s+from\s+[A-Za-z][A-Za-z\s,.-]{1,40}?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\s*/i,
+        ""
+      )
+      .replace(/\s+Address:\s*.*$/i, "")
+      .replace(/(?<=[a-z]{2})\s+[A-Z]$/, "")
+      .trim();
+  }
+
+  return s.replace(/\s+/g, " ").trim();
+}
+
+function isNoiseCustomerInsight(text: string): boolean {
+  if (!text) return true;
+  const lower = text.toLowerCase();
+  if (
+    /found this helpful|other people found this review helpful|file a complaint|submit a complaint|write a comment|write a review|rank\s*#\s*\d+/i.test(
+      lower
+    )
+  ) {
     return true;
-  });
+  }
+  if (/\b\d+\s+complaints?\b/i.test(lower) && /\bpvt\s+ltd|submit|rank\b/i.test(lower)) {
+    return true;
+  }
+  const hasFeedbackWord = /\b(?:food|taste|momo|coffee|tea|quality|fresh|stale|cold|staff|service|rude|polite|slow|fast|delay|late|wait|price|cost|dirty|bad|worst|poor|good|great|best|love|delicious|tasty|ambience|atmosphere|product)\b/i.test(
+    lower
+  );
+  if (
+    /^(?:[A-Z]\s+)?[A-Za-z0-9_.*@-]+(?:\s+[A-Za-z0-9_.*@-]+){0,3}\s+from\s+[A-Za-z][A-Za-z\s,.-]{1,40}[,.]?$/.test(
+      text
+    ) &&
+    !hasFeedbackWord
+  ) {
+    return true;
+  }
+  if (/\b(?:registered|filed|lodged)\s+(?:this\s+|a\s+|the\s+)?complaint\b/i.test(lower) && !hasFeedbackWord) {
+    return true;
+  }
+  return false;
+}
+
+/** Apply UI-noise cleanup and cross-business attribution filter to a CI string array. */
+function applyAttributionFilter(items: string[], businessName: string): CIFilterResult {
+  let excludedCount = 0;
+  const filtered: string[] = [];
+  for (const raw of items) {
+    const item = cleanCustomerInsight(raw);
+    if (!item || isNoiseCustomerInsight(item)) continue;
+    if (businessName && isCrossBusinessClaim(item, businessName)) {
+      excludedCount++;
+      continue;
+    }
+    filtered.push(item);
+  }
   return { filtered, excludedCount };
 }
 
